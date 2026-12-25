@@ -24,6 +24,7 @@ from dgt_stats.site.components import (
     figure,
     figure_ref,
     limitation,
+    read_table,
     render_page,
     summary,
     table,
@@ -239,7 +240,14 @@ def _facts() -> SimpleNamespace:
     unmapped = set(sensitivity.index) - set(SPECIFICATIONS) - set(DATED_SPECIFICATIONS)
     steps = chosen.level_change.astype(float)
     means = chosen.mean_change.astype(float)
+    # The fits' residual degrees of freedom, the fewest under any form, and how much wider their
+    # intervals would be on Student's t than on the normal quantile they use.
+    terms = read_table("q8_points_fit").groupby("form").term.nunique()
+    fit_df = int((chosen.set_index("form").n_months - terms).min())
+    t_wider = risk_trends.t_quantile(fit_df) / policy.Z95 - 1
     checks = {
+        "a quantile of Student's t in place of the normal one would widen the fits' intervals by "
+        "less than a fiftieth": set(terms.index) == set(forms.index) and 0 < t_wider < 0.02,
         "every specification has a human label": not unmapped,
         "the table holds the six forms of pre-trend": set(forms.index)
         == set(policy.PRETREND_FORMS),
@@ -682,7 +690,9 @@ def technical_notes(captions: dict[str, str]) -> str:
         "trend for the earlier months (the pre-trend), and a step and a change of slope at "
         f"{break_month}. Intervals are quasi-Poisson: the Poisson variances are scaled by the "
         f"Pearson dispersion, {dispersion.min():.1f} to {dispersion.max():.1f} across the "
-        "pre-trends, so the standard errors are scaled by its square root. The Pearson "
+        "pre-trends, so the standard errors are scaled by its square root. They use the normal "
+        f"quantile; Student's t on the fits' residual degrees of freedom ({f.fit_df} at the "
+        f"fewest) would make them at most {_fmt_pct(f.t_wider)} wider. The Pearson "
         "residuals show no serial correlation under any pre-trend: the lag-one autocorrelation "
         f"lies between {_fmt_dec(lag1.min(), 2)} and "
         f"{'+' if lag1.max() > 0 else ''}{_fmt_dec(lag1.max(), 2)}, and Ljung–Box tests at lags "

@@ -558,6 +558,10 @@ def _facts() -> SimpleNamespace:
     replaced_edition, revised_years = io_traffic.ROAD_TRAFFIC_REVISIONS.get(
         traffic_edition, (None, ())
     )
+    # The earlier years that were partly estimated in their own editions.
+    estimated_before = tuple(
+        year for year in io_traffic.ROAD_TRAFFIC_ESTIMATED_YEARS if year < km_last
+    )
     share, share_rest = coverage.outside_share, coverage.outside_share_rest
 
     def shift(shares: pd.Series) -> float:
@@ -584,8 +588,8 @@ def _facts() -> SimpleNamespace:
         return (float(per_tonne.loc[b]) / float(per_tonne.loc[a])) ** (1 / (b - a)) - 1
 
     drift_before, drift_after = drift(fuel_start, fit_end), drift(fit_end, km_last)
-    # The same growth after the fit to the year before the last, leaving out the last year's
-    # kilometres, which the yearbook partly estimates.
+    # The same growth after the fit to the year before the last: a check on the choice of end year,
+    # not on the estimated kilometres, as those of both years are partly estimated.
     drift_earlier = drift(fit_end, km_last - 1)
     # How much faster a year measured interurban km per tonne grew after the fit than before: to
     # the last year of kilometres and to the year before it.
@@ -718,8 +722,28 @@ def _facts() -> SimpleNamespace:
         float(per_resident.ratio_to_base) * math.exp(side * step_spread) for side in (-1, 1)
     )
 
+    # The municipalities whose crashes in towns the records hold only partly in the base year or the
+    # last (``dgt_places.town_coverage``'s low years): the people admitted after those crashes, and
+    # the rise per tonne of fuel without them, on the terms of its interval.
+    towns = read_table("dgt_audit_town_coverage")
+    towns = towns[towns.year.isin((base_year, last))]
+    part_towns = set(towns.municipality[towns.low_year.astype(bool)])
+    part_admitted = towns[towns.municipality.isin(part_towns)].groupby("year").admitted.sum()
+    without_towns = people_admitted.loc[[base_year, last]] - part_admitted
+    towns_ratio = (without_towns[last] / without_towns[base_year]) / (1 + fuel_change)
+    towns_spread = risk_trends.t_quantile(df_resid) * math.sqrt(
+        float(scatter.loc["hospitalised_30d", "dispersion"]) * (1 / without_towns).sum()
+    )
+    towns_low, towns_high = (towns_ratio * math.exp(side * towns_spread) for side in (-1, 1))
+
     # The page and the notes state each of these; stop if the tables stop supporting them.
     checks = {
+        "more people were admitted in the last year than in the base year in the towns whose "
+        "crashes the records hold only partly in either, and without them the rise per tonne is "
+        "smaller and still beyond ordinary variation": part_admitted[base_year]
+        < part_admitted[last]
+        and 1 < towns_low
+        and towns_ratio < float(latest.loc[("hospitalised_30d", "road_fuel")].ratio_to_base),
         "the projection starts the year after the fit ends": pandemic == fit_end + 1,
         "the count projection continues the last segment of the count": int(
             projection["count"].projection_start
@@ -980,8 +1004,14 @@ def _facts() -> SimpleNamespace:
         "the Basque records code the same N- roads to different owners in different years": (
             basque_n_codes.nunique() > 1
         ),
-        "measured interurban km per tonne already grew faster up to the year before the last, "
-        "before its partly estimated kilometres, by a drift that prints": 0 < drift_extra_earlier
+        "the years whose kilometres the page calls partly estimated are": {
+            km_last,
+            km_last - 1,
+            fuel_km_peak,
+        }
+        <= set(io_traffic.ROAD_TRAFFIC_ESTIMATED_YEARS),
+        "measured interurban km per tonne already grew faster up to the year before the last, by "
+        "a drift that prints": 0 < drift_extra_earlier
         and f"{drift_extra_earlier * 100:.1f}" != f"{0:.1f}",
         "the per-fuel projection's ranges missed far more pre-pandemic readings at the last two "
         "years' horizons than a 95% range would": sorted(set(backtest_far.horizon)) == horizons
@@ -1136,8 +1166,8 @@ def _facts() -> SimpleNamespace:
             same_trend
         ),
         "measured interurban kilometres per tonne grew faster after the base year than the "
-        "admissions threshold against it, to the last year and to the year before its partly "
-        "estimated kilometres, after almost no growth over the scatter window, and less than "
+        "admissions threshold against it, to the last year and to the year before "
+        "it, after almost no growth over the scatter window, and less than "
         "would close the gap to the trend": all(
             hosp_drift < growth
             and (1 + growth) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift
@@ -1317,7 +1347,7 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"variation had kilometres per tonne of fuel grown {_points_up(f.hosp_drift)}% a year "
         f"since {base}.</p><p>On the interurban roads whose traffic is measured, kilometres per "
         f"tonne of fuel hardly changed over {f.scatter_first}–{f.fit_end}. From {f.fit_end} they "
-        f"grew {grew}, whose kilometres are partly estimated. "
+        f"grew {grew}, on kilometres that are partly estimated in both years. "
         "Admissions, unlike deaths, depend on how completely the lesser casualties are "
         "recorded.</p>"
         f"<p>Of the {_fmt_int(rise['hospitalised_30d'])} more people admitted in {last} than in "
@@ -1366,6 +1396,12 @@ def _since_2019(f: SimpleNamespace) -> str:
         f"{_fmt_dec(f.scatter.loc['hospitalised_30d', 'dispersion'])}, and the rise per resident "
         f"since {base} is at the edge of ordinary variation (95% interval "
         f"{interval(f.per_resident_low, f.per_resident_high)}).</p>"
+        f"<p>The records also hold only part of some towns' crashes, in {base} or in {last} "
+        '(<a href="data.html#coding-breaks">coding breaks</a>). In the '
+        f"{len(f.part_towns)} municipalities concerned, the people admitted after crashes in towns "
+        f"go from {_fmt_int(f.part_admitted[base])} to {_fmt_int(f.part_admitted[last])}. Without "
+        f"them, admissions per tonne rose {_fmt_pct(f.towns_ratio - 1)} (95% interval of the "
+        f"change {interval(f.towns_low, f.towns_high)}).</p>"
     )
     return body
 
@@ -1556,14 +1592,15 @@ def page_long_run(captions: dict[str, str]) -> str:
         "on road fuel, the same interurban deaths were "
         f"{_off(f.fuel_km_ratio[f.km_last])} above their trend per tonne of national road fuel in "
         f"{f.km_last} and {_off(f.per_km_ratio[f.km_last])} above their trend per measured "
-        f"kilometre, partly estimated for that year; in {f.fuel_km_peak}, "
+        f"kilometre; in {f.fuel_km_peak}, "
         f"{_off(f.fuel_km_ratio[f.fuel_km_peak])} and "
-        f"{_off(f.per_km_ratio[f.fuel_km_peak])}.</p>"
+        f"{_off(f.per_km_ratio[f.fuel_km_peak])}. The kilometres of both years are partly "
+        "estimated.</p>"
         f"<p>Measured kilometres per tonne of fuel grew {_fmt_pct(f.drift_before)} a year over "
         f"{f.fuel_start}–{fit_end}. From {fit_end} they grew faster, by "
         f"{f.drift_extra * 100:.1f} percentage points a year to {f.km_last} and by "
-        f"{f.drift_extra_earlier * 100:.1f} points to {f.km_last - 1}, before the partly "
-        f"estimated kilometres of {f.km_last}. Had "
+        f"{f.drift_extra_earlier * 100:.1f} points to {f.km_last - 1}; the kilometres of both "
+        "years are partly estimated. Had "
         f"kilometres per tonne grown {f.drift_extra * 100:.1f} points faster on all roads, the "
         f"{f.km_last} gap to the per-fuel trend would be {_fmt_pct(f.gap_with_drift, 0)} rather "
         f"than {_off(fuel[f.km_last].ratio)}. Whether they did is unknown, so the gap in deaths "
@@ -1620,6 +1657,7 @@ def page_long_run(captions: dict[str, str]) -> str:
             ("longrun_projection_backtest", f"the projection's ranges tried before {f.pandemic}"),
             ("longrun_efficiency", "hypothetical fuel drifts"),
             ("dgt_audit_town_admissions", "people admitted by city, year and month"),
+            ("dgt_audit_town_coverage", "crashes in towns by municipality, year and month"),
             ("longrun_km_panel", "interurban deaths, kilometres and road fuel by year"),
             ("longrun_km_check", "trend per measured kilometre, with the fuel check"),
             ("longrun_km_coverage", "interurban deaths on roads the kilometres leave out"),
@@ -1790,11 +1828,13 @@ def technical_notes(captions: dict[str, str]) -> str:
     body += (
         "<p>The interurban series divides interurban deaths by the vehicle-kilometres the "
         "Ministerio de Transportes measures by traffic counts on State, regional and "
-        f"provincial roads. The kilometre series is comparable only from {f.km_comparable}. Its "
-        f"latest year, {f.km_last}, is partly estimated: the regional and provincial networks "
-        f"keep their {f.km_last - 1} lengths, the latest published, and the traffic of the "
-        "administrations that sent no counts is estimated from the others' growth or counts. "
-        f"Each edition repeats every year; of the years the {f.traffic_edition} edition shares "
+        f"provincial roads. The kilometre series is comparable only from {f.km_comparable}. Each "
+        f"recent year is partly estimated in the edition that first gives it: in {f.km_last} the "
+        f"regional and provincial networks keep their {f.km_last - 1} lengths, the latest "
+        "published, and the traffic of the administrations that sent no counts is estimated from "
+        "the others' growth or counts; the editions of the "
+        f"{WORDS[len(f.estimated_before)]} years before did the same for their own last year, and "
+        f"their totals for {_year_list(f.estimated_before)} are repeated here. Each edition repeats every year; of the years the {f.traffic_edition} edition shares "
         f"with the {f.replaced_edition} edition it replaced, it revises "
         f"{_year_list(f.revised_years)} alone. Over national road fuel the same deaths stand "
         "higher relative to their trend than per measured kilometre in every year from "

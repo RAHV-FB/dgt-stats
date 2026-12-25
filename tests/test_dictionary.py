@@ -555,6 +555,7 @@ def test_the_factor_tables_say_what_they_count_and_what_they_leave_out() -> None
     # The interval's assumption and the statistic that shows where it fails stand side by side.
     assert "takes the years of the run as independent" in trends.columns["trend_low"]
     assert "−2 ÷ n_years if the years are independent" in trends.columns["residual_lag1"]
+    assert "does not show that the years are independent" in trends.columns["residual_lag1"]
     assert "variance" in trends.columns["pearson_dispersion"]
 
 

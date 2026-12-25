@@ -245,6 +245,13 @@ CASES: dict[str, tuple[Callable[[dict[str, str]], str], str, Change, str]] = {
         ),
         "a test tells them apart from most other lighting conditions",
     ),
+    # Hospital admissions since 2019.
+    "the rise in admissions gone without the towns the records hold only partly": (
+        long_run.page_long_run,
+        "dgt_audit_town_coverage",
+        _set({"name": "Alicante", "year": 2025}, "admitted", 900),
+        "without them the rise per tonne is smaller and still beyond ordinary variation",
+    ),
     # The severity model.
     "a tenth of the crashes outside its interval": (
         models.page_severity_models,

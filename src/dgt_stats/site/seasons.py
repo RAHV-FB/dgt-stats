@@ -166,6 +166,13 @@ def _facts() -> SimpleNamespace:
     for row in dropped[dropped.month.isin(set_apart)].itertuples():
         if not same_side(row):
             fragile.setdefault(int(row.month), []).append(int(row.left_out_year))
+    # The months that keep a clear difference over the pooled years and lose it, by the adjusted
+    # p-value, in some of the refits that leave a year out: how many of those refits.
+    n_refits = len(set(dropped.left_out_year))
+    slips = {
+        m: int((dropped[dropped.month == m].p_holm.astype(float) >= ALPHA).sum()) for m in kept
+    }
+    slips = {m: n for m, n in sorted(slips.items(), key=lambda item: -item[1]) if n}
     shift = max(
         abs(float(row.rate_ratio) - float(published.loc[int(row.month), "rate_ratio"]))
         for row in dropped.itertuples()
@@ -503,12 +510,29 @@ def page_seasons(captions: dict[str, str]) -> str:
         else f", though {'its interval stays' if one else 'their intervals stay'} below 1 "
         "whichever pooled year is left out"
     )
+    # The months whose adjusted p-values, unlike their intervals, lose their place in a refit.
+    slipped = (
+        ", but "
+        + _join(
+            [
+                f"{MONTHS[month - 1]}'s adjusted p-value passes {ALPHA} in {_count_word(n)} of the "
+                f"{_count_word(f.n_refits)} refits"
+                if position == 0
+                else f"{MONTHS[month - 1]}'s in {_count_word(n)}"
+                for position, (month, n) in enumerate(f.slips.items())
+            ]
+        )
+        if f.slips
+        else ""
+    )
     body += (
         "<p>Each interval is for its month taken alone. Allowing for the twelve months compared "
         f"(Holm's method), {no_longer_clear}{left_out}. "
-        f"The other {_count_word(len(f.kept))} months keep adjusted p-values below {ALPHA}, "
-        f"{MONTHS[f.closest - 1]}'s the highest at {_p(float(effect(FUEL, f.closest).p_holm))}, "
-        "and stay on their side of the average month whichever year is left out.</p>"
+        f"The other {_count_word(len(f.kept))} months keep adjusted p-values below {ALPHA} over "
+        f"the pooled years, {MONTHS[f.closest - 1]}'s the highest at "
+        f"{_p(float(effect(FUEL, f.closest).p_holm))}. With any one of those years left out, the "
+        f"intervals of all {_count_word(len(f.kept))} stay on their side of the average month"
+        f"{slipped}.</p>"
     )
 
     body += (

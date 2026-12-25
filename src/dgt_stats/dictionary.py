@@ -1695,7 +1695,8 @@ TABLES: dict[str, Table] = {
             "killed_per_1000_involved_high.",
             "killed_ratio_to_45_64": "killed_per_1000_involved ÷ that of drivers aged 45-64.",
             **_bounds("killed_ratio", "killed_ratio_to_45_64", LOG_POISSON),
-            "b_licence_holders": "B-licence (car) holders in the group (DGT driver census).",
+            "b_licence_holders": "B-licence (car) holders in the group (DGT driver census, counted on "
+            "31 December).",
             "involved_per_1000_licence_holders": "involved per 1,000 B-licence holders.",
             "men_share_of_involved": "Men's share of the drivers involved in the group whose sex "
             "is recorded (0 to 1).",
@@ -1979,7 +1980,7 @@ TABLES: dict[str, Table] = {
             "driver_deaths": "Drivers killed within 30 days.",
             "drivers_involved": "Drivers involved in injury crashes.",
             "licence_holder_years": "The licence holders the scope counts against (see "
-            "licence_holders), summed over the years.",
+            "licence_holders), counted on 31 December of each year and summed over the years.",
             "involved_per_1000_licences": "drivers_involved per 1,000 licence-holder-years.",
             **_bounds("involved_per_1000_licences", "involved_per_1000_licences", GARWOOD),
             "deaths_per_million_licences": "driver_deaths per million licence-holder-years.",
@@ -2012,9 +2013,9 @@ TABLES: dict[str, Table] = {
             "within 30 days).",
             "count_men": "Men drivers involved, or killed.",
             "count_women": "Women drivers involved, or killed.",
-            "holder_years_men": "Men licence holders of the denominator's kind, summed over the "
-            "years.",
-            "holder_years_women": "Women licence holders, summed over the years.",
+            "holder_years_men": "Men licence holders of the denominator's kind, counted on 31 "
+            "December of each year and summed over the years.",
+            "holder_years_women": "Women licence holders, counted and summed the same way.",
             "ratio": "Men's rate ÷ women's.",
             "low": LOG_POISSON.low("ratio"),
             "high": "Upper end of that interval.",
@@ -2512,7 +2513,7 @@ TABLES: dict[str, Table] = {
             "residual_lag1": "Correlation between one year's residual from the trend and the "
             "next's (lag-one autocorrelation of the Pearson residuals): about −2 ÷ n_years if the "
             f"years are independent. Above {factors.MAX_RESIDUAL_LAG1} the study reads no interval "
-            "for the trend.",
+            "for the trend; a value below it does not show that the years are independent.",
         },
     ),
     "q9_infraction_shares": Table(
@@ -4170,6 +4171,8 @@ TABLES: dict[str, Table] = {
             "year": "Calendar year.",
             "crashes": "The municipality's injury crashes in DGT's urban zone.",
             "severe_crashes": f"Of them, those {_SEVERE_24H}.",
+            "admitted": "The people in the municipality's crashes admitted to hospital, counted at "
+            "30 days.",
             "community_crashes": "All the community's injury crashes in DGT's urban zone, in every "
             "municipality.",
             "low_year": "True where crashes is under a third of the municipality's largest year, in "

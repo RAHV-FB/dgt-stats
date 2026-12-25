@@ -243,6 +243,7 @@ COVERAGE_COLUMNS = [
     "TOTAL_MU24H",
     "TOTAL_MU30DF",
     "TOTAL_HG24H",
+    "TOTAL_HG30DF",
 ]
 
 
@@ -252,7 +253,8 @@ def town_coverage(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     A town is read where it has at least :data:`COVERED_CRASHES` crashes in towns in one year or
     :data:`MONTHLY_CRASHES` in all years. ``crashes`` counts those of the year and ``month_1`` to
     ``month_12`` those of each month, ``severe_crashes`` those with a death or a hospital admission
-    within 24 hours, and ``community_crashes`` all the crashes in towns of its autonomous community.
+    within 24 hours, ``admitted`` the people in them admitted to hospital, counted at 30 days, and
+    ``community_crashes`` all the crashes in towns of its autonomous community.
     ``low_year`` says whether the year holds less than :data:`LOW_YEAR_SHARE` of the town's largest,
     where that has at least :data:`COVERED_CRASHES`, and ``thin_months`` how many of its months are
     thin (:func:`thin_months`).
@@ -271,6 +273,7 @@ def town_coverage(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             "year": _whole(frame.ANYO),
             "month": _whole(frame.MES),
             "severe": _whole(frame.TOTAL_MU24H) + _whole(frame.TOTAL_HG24H) > 0,
+            "admitted": _whole(frame.TOTAL_HG30DF),
         }
     )
     named = crashes[crashes.municipality.ne("")]
@@ -284,12 +287,14 @@ def town_coverage(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     months = named.groupby(["municipality", "year", "month"]).size().unstack("month", fill_value=0)
     months = months.reindex(index=rows, columns=range(1, 13), fill_value=0)
     months.columns = MONTHS
-    severe = named.groupby(["municipality", "year"]).severe.sum().reindex(rows, fill_value=0)
+    sums = named.groupby(["municipality", "year"])[["severe", "admitted"]].sum()
+    sums = sums.reindex(rows, fill_value=0).astype(int)
     out = pd.DataFrame(index=rows).reset_index()
     out.insert(1, "name", town_names(out.municipality))
     out.insert(2, "community", _communities(out.municipality))
     out["crashes"] = months.sum(axis=1).to_numpy()
-    out["severe_crashes"] = severe.astype(int).to_numpy()
+    out["severe_crashes"] = sums.severe.to_numpy()
+    out["admitted"] = sums.admitted.to_numpy()
     total = crashes.groupby(["community", "year"]).size()
     out["community_crashes"] = [int(total.loc[key]) for key in zip(out.community, out.year)]
     top = out.municipality.map(largest)

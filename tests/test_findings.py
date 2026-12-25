@@ -27,6 +27,15 @@ def test_the_document_has_every_section_with_strength_and_limit() -> None:
         assert re.search(r"\*\*(Strong|Moderate|Weak|Not established)\.\*\*", section)
 
 
+def test_no_name_of_the_code_is_left_in_the_document() -> None:
+    # The opening's link to the site was once written without its address, "({SITE_URL}/)".
+    text = findings.render()
+    assert "{" not in text and "}" not in text
+    assert f"The evidence and checks are on the [site]({findings.SITE_URL}/)." in " ".join(
+        text.split()
+    )
+
+
 def _section_text(number: int) -> str:
     """One numbered section of the document, on one line."""
     flat = " ".join(findings.render().split())

@@ -90,6 +90,7 @@ def test_catalan_records_with_placeholders_are_no_crash_of_a_town() -> None:
     coverage = dgt_places.town_coverage(frame).set_index("year")
     assert coverage.crashes.to_dict() == {2024: 300, 2025: 312}
     assert coverage.severe_crashes.to_dict() == {2024: 0, 2025: 12}
+    assert coverage.admitted.to_dict() == {2024: 0, 2025: 24}
     admissions = dgt_places.town_admissions(
         pd.concat([frame, _crashes(_town("08019", {2024: 90}, TOTAL_HG30DF=1))])
     ).set_index("year")

@@ -1266,7 +1266,7 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
     explorer.keyboard.press("Tab")
     assert explorer.evaluate("document.activeElement.id") == "ce-user"
     # The keys chosen above can leave a single death, which the headline counts in the singular.
-    counted = re.compile(r"\d deaths? within 30 days")
+    counted = re.compile(r"\d deaths? within 30 days: pedestrians")
     explorer.locator("[data-status]", has_text=counted).wait_for(state="attached")
     assert explorer.get_attribute("[data-status]", "aria-live") == "polite"
     for control in explorer.query_selector_all(".tool select"):

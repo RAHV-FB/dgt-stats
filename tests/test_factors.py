@@ -296,6 +296,32 @@ def test_independent_years_seldom_pass_the_limit_on_the_residuals_correlation() 
         assert (lag1 > factors.MAX_RESIDUAL_LAG1).mean() < 0.05
 
 
+def test_staying_below_the_limit_does_not_show_that_the_years_are_independent() -> None:
+    """What the notes and the comment on the limit say: over three to five years no data can exceed
+    it, and years with a true correlation of 0.5 stay below it about nine times in ten over eight
+    years and three in four over ten."""
+    rng = np.random.default_rng(2023)
+
+    def left_by_a_line(years: int) -> np.ndarray:
+        line = np.column_stack([np.ones(years), np.arange(years)])
+        return np.eye(years) - line @ np.linalg.solve(line.T @ line, line.T)
+
+    # The largest correlation any data can leave: the largest eigenvalue of the lag-one form on
+    # the space of the residuals.
+    for years in range(3, 7):
+        values, vectors = np.linalg.eigh(left_by_a_line(years))
+        space = vectors[:, values > 0.5]
+        lag = (np.eye(years, k=1) + np.eye(years, k=-1)) / 2
+        largest = np.linalg.eigvalsh(space.T @ lag @ space).max()
+        assert (largest < factors.MAX_RESIDUAL_LAG1) == (years <= 5), years
+    for years, below in ((8, 0.88), (10, 0.77)):
+        together = 0.5 ** np.abs(np.subtract.outer(range(years), range(years)))
+        shares = rng.standard_normal((100_000, years)) @ np.linalg.cholesky(together).T
+        residuals = shares @ left_by_a_line(years)
+        lag1 = (residuals[:, 1:] * residuals[:, :-1]).sum(axis=1) / (residuals**2).sum(axis=1)
+        assert (lag1 <= factors.MAX_RESIDUAL_LAG1).mean() == pytest.approx(below, abs=0.01)
+
+
 @pytestmark_data
 def test_the_known_breaks_are_found() -> None:
     changes = factors.factor_consistency()

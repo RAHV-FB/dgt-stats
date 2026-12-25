@@ -1960,6 +1960,14 @@ def test_policy_page_reports_the_falsification_not_the_headline(built: Path) -> 
     assert "the Poisson variances are scaled by the Pearson dispersion" in notes
     assert "so the standard errors are scaled by its square root" in notes
     assert "standard errors scaled by the Pearson dispersion" not in notes
+    # The quantile of the intervals, and what Student's t would change.
+    terms = pd.read_csv(TABLES_DIR / "q8_points_fit.csv").groupby("form").size()
+    fewest = int((chosen.set_index("form").n_months - terms).min())
+    wider = stats.t.ppf(0.975, fewest) / stats.norm.ppf(0.975) - 1
+    assert (
+        "They use the normal quantile; Student's t on the fits' residual degrees of freedom "
+        f"({fewest} at the fewest) would make them at most {wider * 100:.1f}% wider." in notes
+    )
     assert f"p-values of {np.floor(chosen.ljung_box_min_p.min() * 100) / 100:.2f} or more" in notes
     # No correction for autocorrelation, and Newey–West's would not be a safe one: the notes cite
     # the simulation that found its intervals too narrow in interrupted time series with
@@ -2416,6 +2424,8 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     # The notes publish the range of thresholds that leave the runs as they are, and the
     # scatter around each run's trend.
     assert "from a rise of 22.4% to one of 57.4%" in notes
+    # They were chosen after the shares had been seen, which the notes say.
+    assert "The thresholds were set with the shares already in view" in notes
     # The crash records reproduce the report's totals in the years they cover, not before.
     scope = pd.read_csv(TABLES_DIR / "validation.csv")
     scope = scope[scope.check == "speed_report_scope"]
@@ -2464,11 +2474,25 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         "In interurban and urban illegal manoeuvres and in interurban speed, neighbouring years "
         "tend to fall on the same side of the trend: the correlation between one year's residual "
         f"and the next is {first}, {second} and {third}, where independent years would give about "
-        "−0.2. No interval is read for these. In the other four trends behind the page's "
-        "statements the interval lies wholly above zero for a rise and wholly below zero for a "
-        "fall."
+        "−0.2. No interval is read for these."
     ) in notes
+    # The limit, when it was set, and what staying below it does not show.
+    read = [runs.residual_lag1[run] for run in stated.keys() - set(together)]
+    unread = [runs.residual_lag1[run] for run in together]
+    assert max(read) <= 0.15 < 0.25 < 0.33 <= min(unread)
+    assert (
+        "The limit on that correlation is 0.25, which independent years exceed less than one time "
+        "in twenty. It was set with these values in view; any limit from 0.15 to 0.33 divides the "
+        "trends the same way. Staying below it does not show that the years are independent: over "
+        "eight or ten years, neighbouring years that go together strongly usually stay below it "
+        "too, and the interval is then too narrow. In the other four trends behind the page's "
+        "statements the interval lies wholly above zero for a rise and wholly below zero for a "
+        "fall, and would at twice the width."
+    ) in notes
+    assert {int(runs.n_years[run]) for run in stated} == {8, 10}
     for run in stated.keys() - set(together):
+        centre = np.log1p(runs.trend_change[run])
+        assert abs(centre) > 2 * abs(np.log1p(runs.trend_high[run]) - centre), run
         assert min(runs.trend_low[run] * stated[run], runs.trend_high[run] * stated[run]) > 0, run
     alcohol_trend = runs.loc[("interurban", "Alcohol")]
     assert (
@@ -2789,7 +2813,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     for page in (long_run, notes):
         assert "above the range" not in page and "above their range" not in page
         assert "outside the range in" not in page and "outside a range" not in page
-    assert "dual carriageways" not in long_run
+    # The autovías are named dual carriageways, as on every page, with DGT's word beside it once.
+    assert 'motorways and dual carriageways (<span lang="es">autovías</span>) together' in long_run
     # The page gives each year's count since the count's last turning point.
     base = latest.loc[("deaths_30d", "road_fuel")]
     assert f"{components._fmt_pct(float(base.ratio_to_base) - 1)} above 2019" in notes
@@ -2842,7 +2867,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     # for some provincial councils, from a curve fitted to the counts received.
     assert (
         "the traffic of the administrations that sent no counts is estimated from the others' "
-        "growth or counts."
+        "growth or counts;"
     ) in " ".join(notes.split())
     # The trend reading of admissions per tonne of fuel, rebuilt over earlier stretches, missed
     # few years against its own ranges, but those ranges were far wider than the published ones:
@@ -3088,10 +3113,15 @@ def test_seasons_page_qualifies_february_and_the_lockdown(built: Path) -> None:
     closest = kept.loc[kept.p_holm.idxmax()]
     closest_name = pd.Timestamp(2001, int(closest.name), 1).month_name()
     assert (
-        "The other five months keep adjusted p-values below 0.05, "
-        f"{closest_name}'s the highest at {closest.p_holm:.3f}, and stay on their side of the "
-        "average month whichever year is left out." in seasons
+        "The other five months keep adjusted p-values below 0.05 over the pooled years, "
+        f"{closest_name}'s the highest at {closest.p_holm:.3f}. With any one of those years left "
+        "out, the intervals of all five stay on their side of the average month, but February's "
+        "adjusted p-value passes 0.05 in five of the ten refits and August's in two." in seasons
     )
+    refits = dropped[dropped.month.isin(kept.index)]
+    assert refits.left_out_year.nunique() == 10
+    slips = (refits.p_holm >= 0.05).groupby(refits.month).sum()
+    assert slips[slips > 0].to_dict() == {2: 5, 8: 2}
     assert (
         "The 95% intervals are for each month taken alone and use Student's t on the model's "
         f"{fuel.df_resid.iloc[0]} residual degrees of freedom." in notes
@@ -3458,6 +3488,8 @@ def test_the_glossary_opens_with_the_interval_and_defines_what_pages_compare(bui
     ):
         assert spanish in entries[term], term
     assert "An odds ratio of 1 means no difference" in entries["Odds ratio"]
+    # The date at which DGT's census counts the holders, against a whole year's crashes.
+    assert "counted on 31 December of the year" in entries["Licence holder"]
     assert "It carries no probability" in entries["Range under other assumptions"]
     # Every term other pages link to is an entry with its anchor, and the range keeps the address
     # it had under its old name, which no page uses.
@@ -4113,8 +4145,8 @@ def test_the_conventional_roads_group_names_the_roads_for_motor_vehicles(built: 
     ) in data
     road_types = _section((built / "long-run.html").read_text(encoding="utf-8"), "road-types")
     assert (
-        "conventional roads, single and dual carriageway, with roads for motor vehicles "
-        f"({marked}), had"
+        "Conventional roads here have one carriageway or two, and roads for motor vehicles "
+        f"({marked}) count with them."
     ) in road_types
 
 
@@ -4694,7 +4726,7 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
     )
     assert "fuel sales fell" not in since
     # The growth in measured kilometres per tonne since 2019 is given to the last year and to the
-    # year before its partly estimated kilometres, each faster than the drift that would bring
+    # year before it, both on partly estimated kilometres, each faster than the drift that would bring
     # the admissions rise per tonne within ordinary variation.
     per_tonne = pd.read_csv(TABLES_DIR / "longrun_km_panel.csv").set_index("year").km_per_tonne
     km_last = int(per_tonne.index.max())
@@ -4709,7 +4741,7 @@ def test_since_2019_says_how_far_each_denominator_moved(built: Path) -> None:
     assert (
         "kilometres per tonne of fuel hardly changed over 2013–2019. From 2019 they grew "
         f"{components._fmt_pct(growth(km_last))} a year, both to {km_last - 1} and to {km_last}, "
-        "whose kilometres are partly estimated."
+        "on kilometres that are partly estimated in both years."
     ) in since
     # The rise the comparison would find four times in five is printed to the decimal that holds
     # that power: at the whole number below it the power is short of it.
@@ -4840,6 +4872,24 @@ def test_since_2019_says_what_a_step_in_one_citys_records_does_to_the_admissions
         f"year's variation too: without it the variance is {spread_without:.1f} times what chance "
         f"alone gives rather than {spread:.1f}, and the rise per resident since 2019 is at the "
         f"edge of ordinary variation (95% interval {components._change(low)} to "
+        f"{components._change(high)})."
+    ) in since
+    # The municipalities the records hardly cover in either year, and the rise without them.
+    towns = pd.read_csv(TABLES_DIR / "dgt_audit_town_coverage.csv")
+    towns = towns[towns.year.isin((2019, last))]
+    part = towns[towns.municipality.isin(towns.municipality[towns.low_year])]
+    admitted = part.groupby("year").admitted.sum()
+    rest = people.loc[[2019, last]] - admitted
+    fuel = panel.road_fuel_tonnes
+    ratio = rest[last] / rest[2019] / (fuel[last] / fuel[2019])
+    half = stats.t.ppf(0.975, 5) * np.sqrt(spread * (1 / rest).sum())
+    low, high = ratio * np.exp(-half), ratio * np.exp(half)
+    assert 1 < low and part.municipality.nunique() == 13
+    assert (
+        f"The records also hold only part of some towns' crashes, in 2019 or in {last} (coding "
+        "breaks). In the 13 municipalities concerned, the people admitted after crashes in towns "
+        f"go from {admitted[2019]} to {admitted[last]}. Without them, admissions per tonne rose "
+        f"{pct(ratio - 1)} (95% interval of the change {components._change(low)} to "
         f"{components._change(high)})."
     ) in since
     # The published figures keep the records as they are.
@@ -5493,9 +5543,9 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     assert (
         "As a check on road fuel, the same interurban deaths were "
         f"{off(ratios.per_fuel[last_km])} above their trend per tonne of national road fuel in "
-        f"{last_km} and {off(ratios.per_km[last_km])} above their trend per measured kilometre, "
-        f"partly estimated for that year; in 2023, {off(ratios.per_fuel[2023])} and "
-        f"{off(ratios.per_km[2023])}."
+        f"{last_km} and {off(ratios.per_km[last_km])} above their trend per measured kilometre; "
+        f"in 2023, {off(ratios.per_fuel[2023])} and {off(ratios.per_km[2023])}. The kilometres of "
+        "both years are partly estimated."
     ) in road_fuel
     assert (
         "Over national road fuel the same deaths stand higher relative to their trend than per "
@@ -5509,15 +5559,23 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     # The faster growth in kilometres per tonne is set against the years its rate comes from.
     assert (
         "Measured kilometres per tonne of fuel grew 0.5% a year over 2011–2019. From 2019 they "
-        "grew faster, by 0.6 percentage points a year to 2025 and by 0.7 points to 2024,"
+        "grew faster, by 0.6 percentage points a year to 2025 and by 0.7 points to 2024;"
         in road_fuel
     )
     assert "than before" not in road_fuel
     assert "further above their trend than per measured kilometre" not in road_fuel
     assert "just above it" not in road_fuel and "within its range" not in road_fuel
-    # The faster drift in kilometres per tonne is given to the year before the partly estimated
-    # one as well.
-    assert "before the partly estimated kilometres of" in road_fuel
+    # The faster drift is given to the year before the last as well, which is no freer of
+    # estimates than the last: the 2024 edition estimated its own last year in the same way.
+    assert "0.7 points to 2024; the kilometres of both years are partly estimated." in road_fuel
+    assert "before the partly estimated" not in long_run
+    assert (
+        "Each recent year is partly estimated in the edition that first gives it: in 2025 the "
+        "regional and provincial networks keep their 2024 lengths, the latest published, and the "
+        "traffic of the administrations that sent no counts is estimated from the others' growth "
+        "or counts; the editions of the three years before did the same for their own last year, "
+        "and their totals for 2022, 2023 and 2024 are repeated here."
+    ) in notes
     # The per-fuel range assumes the 2011-2019 decline went on; how such ranges fared before 2020,
     # as far ahead as the last two years lie from the end of the fit.
     backtest = pd.read_csv(TABLES_DIR / "longrun_projection_backtest.csv")

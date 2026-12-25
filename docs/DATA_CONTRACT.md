@@ -146,8 +146,9 @@ regional and provincial interurban networks only), toll-motorway traffic, monthl
 MOVILIA tables. The Ministry's 2025 figures are partly estimated: the regional and provincial
 networks keep their 2024 lengths (table 1.2.14, note 1), and the traffic of the administrations that
 sent no counts for 2025 is extrapolated (table 1.2.15, notes 3, 4, 5 and 7), so a rate on the 2025
-kilometres is published as partly estimated. A traffic series is a denominator only for deaths on
-the network it measures. National fuel is never the rate for interurban deaths: it appears beside
+kilometres is published as partly estimated. The editions of 2022 to 2024 did the same for their own
+last year, and later editions repeat those totals. A traffic series is a denominator only for deaths
+on the network it measures. National fuel is never the rate for interurban deaths: it appears beside
 the measured kilometres only as a labelled check of the fuel proxy. Toll-motorway traffic is not a
 denominator for all roads. MOVILIA counts trips, not kilometres, and does not separate drivers from
 passengers.
