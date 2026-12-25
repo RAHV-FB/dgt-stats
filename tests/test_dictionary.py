@@ -537,7 +537,7 @@ def test_every_table_that_names_dgt_s_urban_zone_streets_says_what_it_holds() ->
         said = columns.get("zone") or columns["road_type"]
         assert (
             "Urban is DGT's whole urban zone: streets, the stretches of interurban roads through "
-            "towns, and urban motorways and autovías (speed_urban_parts gives"
+            "towns, and urban motorways and dual carriageways (speed_urban_parts gives"
         ) in said, name
 
 

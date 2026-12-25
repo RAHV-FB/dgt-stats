@@ -792,7 +792,11 @@ def test_the_factors_page_ranks_the_road_types_by_their_estimated_ratios(
     ratios = _table("speed_severity_pooled").set_index("road_type").rate_ratio.drop("adjusted")
     assert (ratios.idxmax(), ratios.idxmin()) == ("urban", "dual_carriageway")
     page = _text(pages["factors"])
-    assert "The estimated ratio was largest on urban streets, where" in page
+    number = re.findall(r'id="figure-([^"]+)"', pages["factors"]).index("f1_speed_severity") + 1
+    assert (
+        f"The estimated ratio (Figure {number} and the table above) was largest on urban "
+        "streets, where" in page
+    )
     assert ", and smallest on dual carriageways, where it is not clearly above one (" in page
 
 

@@ -534,8 +534,8 @@ _SPEED_ABOUT = f"{_SPEED_SCOPE} Deaths are within 30 days of the crash."
 # else it holds.
 _URBAN_ZONE = (
     "Urban is DGT's whole urban zone: streets, the stretches of interurban roads through towns, "
-    "and urban motorways and autovías (speed_urban_parts gives the crashes and deaths of each in "
-    "the speed report's provinces)."
+    "and urban motorways and dual carriageways (speed_urban_parts gives the crashes and deaths of "
+    "each in the speed report's provinces)."
 )
 # The first year of the crash records, and so of every row that takes its totals from them.
 _RECORDS_FROM = min(MICRODATA_YEARS)
@@ -1121,9 +1121,9 @@ TABLES: dict[str, Table] = {
         },
     ),
     "road_class_risk": Table(
-        "Deaths within 30 days and injury crashes per billion vehicle-kilometres, autopistas and "
-        "autovías against conventional roads, on the interurban networks whose kilometres the "
-        "Ministry counts (State, regions, provincial councils). Interurban is DGT's zone and the "
+        "Deaths within 30 days and injury crashes per billion vehicle-kilometres, motorways and "
+        "dual carriageways against conventional roads, on the interurban networks whose "
+        "kilometres the Ministry counts (State, regions, provincial councils). Interurban is DGT's zone and the "
         "2025 crashes on Barcelona's rondes it puts in towns (dgt_coding.read_as_interurban); the "
         "Catalan records of 2025 with placeholders for the crash's circumstances "
         "(dgt_coding.placeholder_records) count their deaths and no injury crash. One row per "
@@ -1131,7 +1131,8 @@ TABLES: dict[str, Table] = {
         ("dgt", "transportes"),
         {
             "year": "Calendar year.",
-            "road_class": "motorway (toll motorways, autovías and free motorways), conventional "
+            "road_class": "motorway (motorways, autopistas, toll or free, and dual carriageways, "
+            "autovías), conventional "
             "(conventional roads with a single or a dual carriageway, and roads for motor vehicles, "
             "vías para automóviles) or other (the same networks' other kinds of "
             f"road: {_OTHER_ROADS}, with no kilometres).",

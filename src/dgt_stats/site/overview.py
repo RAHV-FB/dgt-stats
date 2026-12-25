@@ -84,7 +84,7 @@ def page_index(captions: dict[str, str]) -> str:
     lead = (
         f"An independent statistical study of road deaths and injuries in Spain from {first} to "
         f"{last}, built from official statistics and from police crash records for Spain "
-        f"({_span('dgt_audit_recodings')}, from DGT, the national traffic authority), Catalonia "
+        f"({_span('dgt_audit_recodings')}, from DGT, Spain's traffic authority), Catalonia "
         f"({_span('cat_frequency')}) and Barcelona ({barcelona_year})."
     )
     return render_page("index", "Road safety in Spain", lead, body)

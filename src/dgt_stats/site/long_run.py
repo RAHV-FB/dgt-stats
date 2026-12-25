@@ -605,7 +605,8 @@ def _facts() -> SimpleNamespace:
     # all roads as they did on the measured interurban roads.
     gap_with_drift = float(fuel[km_last].ratio) / (1 + drift_extra) ** (km_last - fit_end) - 1
 
-    # Conventional and multi-lane roads against autopistas and autovías.
+    # Conventional and multi-lane roads against motorways and dual carriageways (DGT's autopistas
+    # and autovías).
     roads = read_table("road_class_risk")
     road_year = int(roads.year.max())
     roads_last = roads[roads.year == road_year].set_index("road_class")
@@ -1587,17 +1588,18 @@ def page_long_run(captions: dict[str, str]) -> str:
     body += (
         f'<h2 id="road-types">Conventional roads have {f.road_years.min():.0f} to '
         f"{f.road_years.max():.0f} times the deaths per vehicle-kilometre of motorways and "
-        '<span lang="es">autovías</span></h2>'
-        "<p>On the networks whose traffic is measured, conventional roads, single and dual "
-        'carriageway, with roads for motor vehicles (<span lang="es">vías para automóviles</span>), '
-        f"had {_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
-        f"vehicle-kilometres in {f.road_year}, and motorways and "
-        '<span lang="es">autovías</span> together '
+        "dual carriageways</h2>"
+        "<p>On the networks whose traffic is measured, conventional roads had "
+        f"{_fmt_dec(f.conventional.deaths_per_bn_km, 2)} deaths per billion "
+        f"vehicle-kilometres in {f.road_year}, and motorways and dual carriageways "
+        '(<span lang="es">autovías</span>) together '
         f"{_fmt_dec(f.motorway.deaths_per_bn_km, 2)}: {f.road_deaths:.2f} times as many (95% "
         f"interval {f.road_low:.2f}–{f.road_high:.2f}, which allows for crashes with several "
         f"deaths but takes the kilometres as exact; those of {f.road_year} are partly "
         f"estimated). Over {int(f.road_years.index.min())}–{int(f.road_years.index.max())} the "
-        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}.</p><p>The "
+        f"ratio ran from {f.road_years.min():.2f} to {f.road_years.max():.2f}. Conventional roads "
+        "here have one carriageway or two, and roads for motor vehicles "
+        '(<span lang="es">vías para automóviles</span>) count with them.</p><p>The '
         f"{f.road_year} records code far fewer Catalan crashes on numbered roads as on a road "
         "through a town (DGT's urban crossing) than those of "
         f"{f.crossing_before[0]}–{f.crossing_before[-1]}, so that year's "
@@ -1851,7 +1853,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(-f.interurban_then, 0)}. On the measured networks in {f.road_year}, whose "
         "kilometres are partly estimated, conventional roads had "
         f"{f.road_crashes:.2f} times the injury crashes per "
-        'vehicle-kilometre of motorways and <span lang="es">autovías</span>, and '
+        "vehicle-kilometre of motorways and dual carriageways, and "
         f"{f.road_deadly:.2f} times the deaths per injury "
         f"crash. The road types and the share of interurban deaths outside the measured "
         f"networks read the crashes on Barcelona's rondes that the {f.road_year} records name "
@@ -1896,7 +1898,8 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{int(f.road_years.index.min())}–{int(f.road_years.index.max())}. The Ministerio de "
         "Transportes does not say whether its kilometres include those stretches. If they do, the "
         "rates are too low, and counting those deaths would raise the ratio of conventional roads "
-        f"to motorways by {_fmt_pct(f.crossing_rise.min())} to {_fmt_pct(f.crossing_rise.max())} "
+        f"to motorways and dual carriageways by {_fmt_pct(f.crossing_rise.min())} to "
+        f"{_fmt_pct(f.crossing_rise.max())} "
         '(<a href="tables/road_class_risk.csv">road types per measured kilometre</a>).</p>'
         f"<p>{_thirty_day_deaths(first)} from the mortality records.</p>"
     )

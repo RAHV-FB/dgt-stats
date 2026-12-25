@@ -29,8 +29,9 @@ nearly all exactly (question 11).
    stayed within the range of their trend (the latest year's kilometres are partly estimated).
    [Long-run trends](https://rahv-fb.github.io/dgt-stats/long-run.html).
 2. **Which roads are deadliest per kilometre driven?** Conventional roads, much more than motorways
-   and autovías. The comparison covers the interurban networks whose traffic is measured, so it says
-   nothing of urban streets, urban crossings and roads run by municipalities or other bodies.
+   and dual carriageways (autovías). The comparison covers the interurban networks whose traffic is
+   measured, so it says nothing of urban streets, roads through towns (DGT's urban crossings) and
+   roads run by municipalities or other bodies.
    [Road types](https://rahv-fb.github.io/dgt-stats/long-run.html#road-types).
 3. **When in the year are deaths highest?** In July, August and September, even per tonne of road
    fuel sold. Whether summer is riskier per kilometre is unknown: the monthly measures that stand in

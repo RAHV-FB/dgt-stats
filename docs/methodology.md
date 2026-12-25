@@ -298,7 +298,8 @@ move the 2025 comparison 0.7% higher rather than 0.7% lower, still inside the tr
 Deaths on urban crossings, where the roads of these networks run through a town, are in none of the
 rates per measured kilometre: 20 to 34 a year on conventional roads in 2016-2025. The Ministry does
 not say whether its kilometres include those stretches. If they do, counting the deaths would raise
-the ratio of conventional roads to motorways by 2.4% to 3.8% (`road_class.crossing_crashes`).
+the ratio of conventional roads to motorways and dual carriageways by 2.4% to 3.8%
+(`road_class.crossing_crashes`).
 
 **Seasons** ([Seasons](https://rahv-fb.github.io/dgt-stats/seasons.html), `seasonality.py`). Monthly
 deaths are divided by the mean month of their own year and averaged over every year from 2014 to

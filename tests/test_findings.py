@@ -254,7 +254,7 @@ def test_the_document_opens_with_the_records_it_rests_on() -> None:
     assert opening.startswith(
         "# Findings This study covers road deaths and injuries in Spain from "
         f"{years('risk_annual_panel').replace('–', ' to ')}, police crash records for Spain "
-        f"({years('dgt_audit_recodings')}, from DGT, the traffic authority), Catalonia "
+        f"({years('dgt_audit_recodings')}, from DGT, Spain's traffic authority), Catalonia "
         f"({years('cat_frequency')}) and Barcelona ("
     )
     assert "and kilometres by driver age. Every result is descriptive or an association" in opening

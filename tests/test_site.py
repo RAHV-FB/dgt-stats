@@ -2479,8 +2479,8 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
     # The glossary's zone holds every part of the urban zone, urban motorways included.
     glossary = words(data[data.index('id="definitions"') :])
     assert (
-        "Its urban roads are streets, crossings (stretches of interurban roads through towns) and "
-        "urban motorways and autovías"
+        "Its urban roads are streets, urban crossings (stretches of interurban roads through towns) "
+        "and urban motorways and dual carriageways."
     ) in glossary
     for name in ("speed_time_of_week", "speed_urban_parts", "factor_trends"):
         assert f'href="tables/{name}.csv"' in text, name
@@ -3305,8 +3305,8 @@ def test_front_page_is_an_overview_of_the_study(built: Path) -> None:
     (barcelona,) = set(pd.read_csv(TABLES_DIR / "bcn_person_severity_share.csv").dataset)
     lead = components.html.unescape(re.search(r'<p class="lead">(.*?)</p>', body, re.S).group(1))
     assert (
-        f"police crash records for Spain ({national.min()}–{national.max()}, from DGT, the "
-        f"national traffic authority), Catalonia ({catalan.min()}–{catalan.max()}) and Barcelona "
+        f"police crash records for Spain ({national.min()}–{national.max()}, from DGT, Spain's "
+        f"traffic authority), Catalonia ({catalan.min()}–{catalan.max()}) and Barcelona "
         f"({barcelona.removeprefix('Barcelona ')})."
     ) in " ".join(lead.split())
     # The two interactive tools follow straight after the opening, before the findings: a list of
@@ -5391,14 +5391,14 @@ def _section(page: str, anchor: str) -> str:
 def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built: Path) -> None:
     long_run = (built / "long-run.html").read_text(encoding="utf-8")
     # The road-type comparison is per vehicle-kilometre, in the heading and the contents too;
-    # per kilometre of road it would run the other way. Its second class pools the roads other
-    # pages call motorways with the autovías they call dual carriageways, and each place says so.
-    pooled = '<span lang="es">autovías</span>'
-    assert long_run.count(f"times the deaths per vehicle-kilometre of motorways and {pooled}<") == 3
+    # per kilometre of road it would run the other way. Its second class pools motorways with dual
+    # carriageways, the names every page gives them, and each place says so.
+    pooled = "motorways and dual carriageways"
+    assert long_run.count(f"times the deaths per vehicle-kilometre of {pooled}<") == 3
     assert not re.search(r"vehicle-kilometre of motorways(?! and )", long_run)
     assert "deaths per kilometre of motorways" not in long_run
     notes = (built / "data.html").read_text(encoding="utf-8")
-    assert f"the injury crashes per vehicle-kilometre of motorways and {pooled}," in notes
+    assert f"the injury crashes per vehicle-kilometre of {pooled}," in notes
     assert not re.search(r"vehicle-kilometre of motorways(?! and )", notes)
     roads = pd.read_csv(TABLES_DIR / "road_class_risk.csv")
     last = roads[roads.year == roads.year.max()].set_index("road_class")
@@ -5556,7 +5556,7 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
         f"{crossings.max():.0f} a year on conventional roads in {crossings.index.min()}–"
         f"{crossings.index.max()}. The Ministerio de Transportes does not say whether its "
         "kilometres include those stretches. If they do, the rates are too low, and counting those "
-        "deaths would raise the ratio of conventional roads to motorways by "
+        "deaths would raise the ratio of conventional roads to motorways and dual carriageways by "
         f"{components._fmt_pct(raised.min())} to {components._fmt_pct(raised.max())} ("
     ) in _visible(notes)
     # The notes' ratio of injury crashes per vehicle-kilometre in the last year says, as the

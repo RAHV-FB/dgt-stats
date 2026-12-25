@@ -103,7 +103,7 @@ def _interval(row: pd.Series, prefix: str, decimals: int = 1) -> str:
 
 
 def _july_change(row: object) -> str:
-    """One July's change averaged over the months after it: 'July 2004 (−9.5%)'."""
+    """One July's change averaged over the months after it: its year, and the change in brackets."""
     return f"July {int(row.year)} ({_signed_pct(float(row.mean_change), 1)})"
 
 

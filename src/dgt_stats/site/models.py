@@ -166,12 +166,12 @@ def _examples_table(contrasts: pd.DataFrame, nearest: pd.DataFrame) -> str:
         rows.append(
             {
                 "The reference crash, changed in one respect": label,
-                "Estimated fatal share (95% confidence interval)": (
+                "Estimated fatal share (95% interval)": (
                     f"{_fmt_pct(share)} ({_range(low, high)})"
                 ),
-                "Times the reference (95% confidence interval)": ratios[example],
+                "Times the reference (95% interval)": ratios[example],
                 "Nearest crashes recorded": _fmt_int(like.crashes),
-                "Their recorded fatal share (95% confidence interval)": (
+                "Their recorded fatal share (95% interval)": (
                     f"{_fmt_pct(like.fatal_share)} "
                     f"({_range(like.fatal_share_low, like.fatal_share_high)})"
                 ),
@@ -970,7 +970,7 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"<p>Averaged over the {_fmt_int(f.fitted_all.crashes)} crashes it is fitted on, each as "
         "recorded but for the heavy vehicle, the model's estimated fatal share with a truck or "
         f"bus involved is {float(f.average_heavy.ratio):.2f} times its estimate without one (95% "
-        f"confidence interval {float(f.average_heavy.ratio_low):.2f}–"
+        f"interval {float(f.average_heavy.ratio_low):.2f}–"
         f"{float(f.average_heavy.ratio_high):.2f}). It is about twice in every version of the "
         f"model tried, from {f.average_refits.min():.2f} to {f.average_refits.max():.2f} times: "
         f"with further terms, {OTHER_FORM_WORDS[f.rejected]}, without the road surface and the "

@@ -747,10 +747,10 @@ def technical_notes(captions: dict[str, str]) -> str:
         "roads.</p>"
         "<p>Vans and trucks up to 3,500 kg form one group because the crash records and the "
         "vehicle register divide them differently. DGT counts light quadricycles with mopeds and "
-        "heavy ones with motorcycles in the kilometres (the list of vehicles by type in its 2022 "
-        f'report and in its <a href="{KM_REPORT_2023_URL}">2023 report</a>, Annex 1, p. 21); its '
-        "crash tables list quadricycles apart, so the crash counts of these rates leave them "
-        "out.</p>"
+        "heavy ones with motorcycles in the kilometres (the list of vehicles by type in its "
+        f'{year} report and in its <a href="{KM_REPORT_2023_URL}">{f.same_approach[0]} report</a>, '
+        "Annex 1, p. 21); its crash tables list quadricycles apart, so the crash counts of these "
+        "rates leave them out.</p>"
         "<p>DGT has since estimated the kilometres for "
         f"{_join([str(y) for y in f.same_approach])}, by the same approach with the models "
         "refitted and some variables changed, and for "

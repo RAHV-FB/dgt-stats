@@ -136,7 +136,8 @@ def _definitions() -> str:
     )
     later = 1 - victims.deaths_24h.sum() / victims.deaths_30d.sum()
     _require({"some deaths within 30 days occur after the first day": later > 0})
-    # The records' urban zone codes: crossings (2), streets (3), urban motorways and autovías (4).
+    # The records' urban zone codes: crossings (2), streets (3), urban motorways and dual
+    # carriageways (4).
     urban_parts = sorted(int(code) for code in read_table("speed_urban_parts").code)
     _require(
         {"the urban zone holds streets, crossings and urban motorways": urban_parts == [2, 3, 4]}
@@ -200,17 +201,19 @@ def _definitions() -> str:
         ),
         (
             "Fatal share",
-            "Among the serious and fatal crashes in Catalonia, the share in which someone died "
-            "within 24 hours. For Barcelona the site gives a serious-or-fatal share instead: of "
-            "the people whose outcome was recorded, or of the crashes the police attended, the "
-            "share with a serious or fatal injury.",
+            "The share of a set of crashes in which someone died. In Catalonia it is taken among "
+            "the crashes with a death or serious injury and, unless the text says otherwise, "
+            "counts deaths within 24 hours; in DGT's national records it is taken among all "
+            "injury crashes and counts deaths within 30 days. For Barcelona the site gives a "
+            "serious-or-fatal share instead: of the people whose outcome was recorded, or of the "
+            "crashes the police attended, the share with a serious or fatal injury.",
         ),
         (
             "Zone",
             "DGT's grouping of roads into interurban roads and urban roads. Its urban roads are "
-            "streets, crossings (stretches of interurban roads through towns) and urban "
-            'motorways and <span lang="es">autovías</span>. The Catalan file also distinguishes '
-            "through-town roads, which count as urban in comparisons with DGT's records.",
+            "streets, urban crossings (stretches of interurban roads through towns) and urban "
+            "motorways and dual carriageways. The Catalan file also distinguishes roads through "
+            "towns, which count as urban in comparisons with DGT's records.",
         ),
         (
             "Motorway",

@@ -255,8 +255,7 @@ def _road_classes() -> list[str]:
             "Strong",
             f"Per measured vehicle-kilometre, deaths on conventional interurban roads were "
             f"{_times(ratios.min(), 2)} to {_times(ratios.max(), 2)} times those on motorways and "
-            f"autovías "
-            f"in each year of {first}–{last}; in {f.road_year}, {_times(f.road_deaths, 2)} times "
+            f"dual carriageways in each year of {first}–{last}; in {f.road_year}, {_times(f.road_deaths, 2)} times "
             f"({_ci(f.road_low, f.road_high, 2)}, taking the kilometres as exact; those of "
             f"{f.road_year} are partly estimated).",
         ),
@@ -264,7 +263,7 @@ def _road_classes() -> list[str]:
     return _section(
         2,
         "Which roads are deadliest per kilometre driven?",
-        "Conventional roads, much more than motorways and autovías.",
+        "Conventional roads, much more than motorways and dual carriageways (autovías).",
         claims,
         "urban streets and crossings, and roads of municipalities or other bodies, are left out.",
     )
@@ -585,8 +584,8 @@ def _factors() -> list[str]:
             f"Crashes in which the police recorded inappropriate speed had "
             f"{_times(adjusted.rate_ratio)} times the deaths per crash of other crashes on the "
             f"same kind of road ({_dash(adjusted.year)}; 95% interval {_ci(adjusted.ratio_low, adjusted.ratio_high)}), "
-            f"from {_times(low.rate_ratio)} times on dual carriageways (autovías), not clearly "
-            f"above one, to {_times(high.rate_ratio)} times on urban streets.",
+            f"from {_times(low.rate_ratio)} times on dual carriageways, not clearly above "
+            f"one, to {_times(high.rate_ratio)} times on urban streets.",
         ),
         _claim(
             "Weak",
@@ -906,10 +905,10 @@ def render() -> str:
         "# Findings",
         "",
         f"This study covers road deaths and injuries in Spain from {int(yearbook.min())} to "
-        f"{int(yearbook.max())}, police crash records for Spain ({national}, from DGT, the traffic "
-        f"authority), Catalonia ({catalonia}) and Barcelona ({barcelona}), and kilometres by "
-        "driver age. Every result is descriptive or an association in recorded data, not a causal "
-        f"effect. The evidence and checks are on the [site]({SITE_URL}/). "
+        f"{int(yearbook.max())}, police crash records for Spain ({national}, from DGT, Spain's "
+        f"traffic authority), Catalonia ({catalonia}) and Barcelona ({barcelona}), and "
+        "kilometres by driver age. Every result is descriptive or an association in recorded "
+        "data, not a causal effect. The evidence and checks are on the [site]({SITE_URL}/). "
         "Strength: **Strong** is counted, or an interval far from no effect that survives the "
         "checks. **Moderate** is clear on the central assumptions, open to a stated alternative. "
         "**Weak** is suggestive. **Not established**: the data cannot tell. Unnamed bracketed "

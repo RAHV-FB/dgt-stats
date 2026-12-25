@@ -787,12 +787,12 @@ def test_the_readme_s_answers_without_a_number_agree_with_the_tables() -> None:
         index="year", columns="road_class", values="deaths_per_bn_km"
     )
     assert (per_km.conventional > 2 * per_km.motorway).all()
-    says("Conventional roads, much more than motorways and autovías.")
+    says("Conventional roads, much more than motorways and dual carriageways (autovías).")
     # Three kinds of road are in neither rate: towns' streets, the networks' stretches through a
     # town, and the interurban roads of municipalities and of other bodies.
     says(
-        "so it says nothing of urban streets, urban crossings and roads run by municipalities or "
-        "other bodies."
+        "so it says nothing of urban streets, roads through towns (DGT's urban crossings) and roads "
+        "run by municipalities or other bodies."
     )
     for _, months in _table("season_month_effects").groupby("exposure"):
         assert set(months.nlargest(3, "rate_ratio").month) == {7, 8, 9}
@@ -938,8 +938,8 @@ def test_the_methods_give_the_windows_of_the_long_run_and_the_seasons() -> None:
     )
     says(
         "The Ministry does not say whether its kilometres include those stretches. If they do, "
-        "counting the deaths would raise the ratio of conventional roads to motorways by {}% to "
-        "{}%",
+        "counting the deaths would raise the ratio of conventional roads to motorways and dual "
+        "carriageways by {}% to {}%",
         raised.min(),
         raised.max(),
     )

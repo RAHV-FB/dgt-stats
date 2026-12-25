@@ -744,7 +744,7 @@ def test_the_model_page_leads_with_the_heavy_vehicle_averaged_over_the_crashes(
     headline = (
         f"Averaged over the {_fmt_int(fitted)} crashes it is fitted on, each as recorded but for "
         "the heavy vehicle, the model's estimated fatal share with a truck or bus involved is "
-        f"{average.ratio:.2f} times its estimate without one (95% confidence interval "
+        f"{average.ratio:.2f} times its estimate without one (95% interval "
         f"{average.ratio_low:.2f}–{average.ratio_high:.2f})."
     )
     assert headline in text

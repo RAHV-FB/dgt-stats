@@ -640,8 +640,7 @@ def page_factors(captions: dict[str, str]) -> str:
         '<span lang="es">autovías</span>; conventional roads with a dual carriageway count among '
         "other interurban roads. Urban streets are DGT's whole urban zone: besides streets, it "
         "holds stretches of interurban roads through towns (DGT's urban crossings), and urban "
-        'motorways and <span lang="es">autovías</span>. The '
-        "through-town stretches had "
+        "motorways and dual carriageways. The through-town stretches had "
         f"{_fmt_pct(float(f.through_town.share_of_crashes))} of the zone's crashes in "
         f"{f.types_span} but {_fmt_pct(float(f.through_town.share_of_deaths))} of its deaths.</p>"
         "<p>Deaths per 100 injury crashes on each road type, for every recorded crash in Spain, "
@@ -845,7 +844,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{_fmt_pct(float(f.parts.loc[3, 'share_of_crashes']))} of that zone's crashes were on "
         f"streets, {_fmt_pct(float(f.through_town.share_of_crashes))} on stretches of interurban "
         f"roads through towns and {_fmt_pct(float(f.parts.loc[4, 'share_of_crashes']))} on urban "
-        'motorways and <span lang="es">autovías</span>, and the through-town stretches had '
+        "motorways and dual carriageways, and the through-town stretches had "
         f"{_fmt_pct(float(f.through_town.share_of_deaths))} of its deaths "
         f"({float(f.through_town.deaths_per_100):.2f} per 100 crashes, against "
         f"{float(f.parts.loc[3, 'deaths_per_100']):.2f} on streets). The report gives no speed "
