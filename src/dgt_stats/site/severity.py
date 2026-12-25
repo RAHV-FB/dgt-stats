@@ -884,6 +884,15 @@ def _facts() -> SimpleNamespace:
     head_on_interurban = on_interurban.loc[("crash_type", "head-on collision")]
     pedestrian_street = on_streets.loc[("crash_type", "pedestrian struck")]
     run_off_street = on_streets.loc[("crash_type", "run-off or overturn")]
+    # The same two crash types with one vehicle, as most of theirs are, against a side or front-side
+    # collision of two (``models.one_vehicle_types``): the terms above hold the number of vehicles
+    # equal, which these crash types and their reference hardly ever have in common.
+    one_vehicle = read_table("q3_one_vehicle_types")
+    one_vehicle = one_vehicle[one_vehicle.outcome == "fatal"].set_index(["stratum", "level"])
+    pedestrian_one = one_vehicle.loc[(ALL_ZONES, "pedestrian struck")]
+    run_off_one = one_vehicle.loc[(ALL_ZONES, "run-off or overturn")]
+    pedestrian_one_street = one_vehicle.loc[("street", "pedestrian struck")]
+    run_off_one_street = one_vehicle.loc[("street", "run-off or overturn")]
     # A run-off against a pedestrian struck, as the ratio of their odds ratios of a death, over all
     # zones and on urban streets alone, with its interval from each fit's covariance: the two odds
     # ratios share their reference level, so their intervals overlapping says nothing about the
@@ -901,12 +910,7 @@ def _facts() -> SimpleNamespace:
     # few provinces.
     few_on_streets = _on_few(
         on_streets.loc[
-            [
-                ("crash_type", "run-off or overturn"),
-                ("crash_type", "pedestrian struck"),
-                ("crash_type", "head-on collision"),
-                ("surface", "wet"),
-            ]
+            [("crash_type", "head-on collision"), ("weather", "rain"), ("surface", "wet")]
         ]
     )
 
@@ -976,6 +980,9 @@ def _facts() -> SimpleNamespace:
     death = features.outcome_column("fatal")
     lowest = profiles.loc[profiles[death].idxmin()]
     highest = profiles.loc[profiles[death].idxmax()]
+    # The profile whose fitted share with a death lies furthest from the recorded one.
+    gaps = (profiles[death] / profiles[f"recorded_{death}"]).map(math.log).abs()
+    furthest = profiles.loc[gaps.idxmax()]
     # The year the profiles are predicted in, which the notes name.
     profile_year = int(profiles.year.iloc[0])
 
@@ -1235,8 +1242,13 @@ def _facts() -> SimpleNamespace:
         )
         == int(year_before.street_crashes),
         "the year after, if the records hold one, they coded nearly all of them as urban streets "
-        "again": year_after is None
-        or int(year_after.street_coded_urban_street) > 0.99 * int(year_after.street_crashes),
+        "again and the rest as other, which the regressions leave so": year_after is None
+        or (
+            int(year_after.street_coded_urban_street) > 0.99 * int(year_after.street_crashes)
+            and int(year_after.street_coded_urban_street) + int(year_after.street_coded_other)
+            == int(year_after.street_crashes)
+            and int(year_after.recoded) == 0
+        ),
         "the two largest odds ratios are a head-on collision and a pedestrian struck": set(
             zip(ranked.predictor.iloc[:2], ranked.level.iloc[:2], strict=True)
         )
@@ -1316,14 +1328,31 @@ def _facts() -> SimpleNamespace:
             (thin.provinces_with_events < models.MIN_EVENT_PROVINCES).all()
         ),
         "of the odds ratios the page gives for urban streets alone, a few provinces carry much of "
-        "a run-off's, a pedestrian struck's and a wet surface's, and not a head-on collision's or "
-        "the ratio of the first two": list(few_on_streets.index)
-        == [
-            ("crash_type", "run-off or overturn"),
-            ("crash_type", "pedestrian struck"),
-            ("surface", "wet"),
-        ]
-        and float(run_off_to_pedestrian_street.effective_df) >= FEW_EFFECTIVE_DF,
+        "rain's and a wet surface's, and not a head-on collision's, those of a run-off and a "
+        "pedestrian struck with one vehicle or the ratio of the last two": list(
+            few_on_streets.index
+        )
+        == [("weather", "rain"), ("surface", "wet")]
+        and float(run_off_to_pedestrian_street.effective_df) >= FEW_EFFECTIVE_DF
+        and bool((one_vehicle.effective_df >= FEW_EFFECTIVE_DF).all()),
+        "most crashes in which a pedestrian was struck and most run-offs have one vehicle, and "
+        "hardly any side or front-side collision does": bool(
+            (one_vehicle.share_one_vehicle > 0.5).all()
+            and (one_vehicle.share_one_vehicle_against < 0.05).all()
+        ),
+        "with one vehicle each of the two goes with a death more strongly than a side or "
+        "front-side collision of two, over all zones and on urban streets alone": bool(
+            (one_vehicle.or_low > 1).all()
+        ),
+        "with one vehicle the two crash types' odds ratios rest on the terms of the same fits": all(
+            abs(float(one.odds_ratio_same_vehicles) / float(term.odds_ratio) - 1) < 1e-5
+            for one, term in (
+                (pedestrian_one, fatal.loc[("crash_type", "pedestrian struck")]),
+                (run_off_one, fatal.loc[("crash_type", "run-off or overturn")]),
+                (pedestrian_one_street, pedestrian_street),
+                (run_off_one_street, run_off_street),
+            )
+        ),
         "of the model variants, a few provinces carry every estimate on urban streets alone and "
         "none of the others": bool(
             (variants.effective_df < FEW_EFFECTIVE_DF).eq(variants.variant == "street").all()
@@ -1409,6 +1438,14 @@ def _facts() -> SimpleNamespace:
         "the wet-surface odds ratio is below 1 in every variant that has it": bool(
             (adverse.xs("wet", level="level").or_high < 1).all()
         ),
+        "the interval for rain lies below 1 in every variant that has it but the one fitted on "
+        "urban streets alone, where it includes 1": [
+            str(variant)
+            for variant, row in adverse.xs("rain", level="level").iterrows()
+            if not float(row.or_high) < 1
+        ]
+        == ["street"]
+        and float(adverse.loc[("street", "rain"), "or_low"]) < 1,
         "a junction goes with lower odds of a death": float(junction.or_high) < 1,
         "the junction association is present in every variant": bool(
             (adverse.xs("at a junction", level="level").or_high < 1).all()
@@ -1596,6 +1633,10 @@ def _facts() -> SimpleNamespace:
         "the holdout is also scored with the city-years' fields read as recorded": bool(
             holdout.auc_city_years_read.notna().all()
         ),
+        "the fitted share with a death of one crash profile lies far from the recorded one": float(
+            gaps.max()
+        )
+        > math.log(1.5),
         "the crash profiles are predicted in the last year of the records": set(profiles.year)
         == {last_year},
         "fitted on each period apart, the data cannot tell the two periods apart for the two "
@@ -1626,9 +1667,10 @@ def page_severity(captions: dict[str, str]) -> str:
     body = summary(
         f"In Spain's injury crashes of {f.first_year}–{f.last_year}, crash type and place went "
         "with a death within 30 days far more strongly than weather or light. Other recorded "
-        f"circumstances held equal, a pedestrian struck had {float(pedestrian.odds_ratio):.2f} "
-        f"times the odds, a head-on collision {float(head_on.odds_ratio):.2f} times (both "
-        f"against a {f.reference_crash}) and a conventional interurban road "
+        "circumstances held equal, a pedestrian struck by one vehicle had "
+        f"{float(f.pedestrian_one.odds_ratio):.2f} times the odds, a head-on collision "
+        f"{float(head_on.odds_ratio):.2f} times (both against a {f.reference_crash} of two) and a "
+        "conventional interurban road "
         f"{float(f.conventional.odds_ratio):.2f} times (against urban streets). Junctions "
         f"({float(junction.odds_ratio):.2f}, {_interval(junction)}) and wet roads "
         f"({float(f.wet_full_row.odds_ratio):.2f}, {_interval(f.wet_full_row)}) had lower odds, "
@@ -1667,22 +1709,28 @@ def page_severity(captions: dict[str, str]) -> str:
         f"({float(head_on.odds_ratio):.2f}, {_interval(head_on)}) stand far above every other "
         f"circumstance, from {_range_end(f.lowest_single)} to {_range_end(f.highest_single)} "
         f"({forest}).</p>"
+        "<p>The number of vehicles is one of the circumstances held equal, and the type of crash "
+        f"almost settles it: {_fmt_pct(f.pedestrian_one.share_one_vehicle, 0)} of the crashes in "
+        "which a pedestrian was struck and "
+        f"{_fmt_pct(f.run_off_one.share_one_vehicle, 0)} of the run-offs have one vehicle, "
+        f"against {_fmt_pct(f.pedestrian_one.share_one_vehicle_against)} of the side or front-side "
+        "collisions. Against a side or front-side collision of two vehicles, a pedestrian struck "
+        f"by one has {_ci_of(f.pedestrian_one)} times the odds of a death and a run-off of one "
+        f'{_ci_of(f.run_off_one)} (<a href="tables/q3_one_vehicle_types.csv">the two crash types '
+        "with one vehicle</a>).</p>"
         "<p>These odds ratios are averages over every kind of place, weighted towards interurban "
         f"roads, which have {_fmt_pct(f.interurban_share, 0)} of the crashes with a death. "
         f"Fitted on urban streets alone, a head-on collision has {_ci_of(f.head_on_street)} "
         f"times the odds, against {_ci_of(f.head_on_interurban)} on interurban roads alone "
         '(<a href="tables/q3_zone_strata.csv">the zones fitted apart</a>).</p>'
-        f"<p>Over all zones a pedestrian struck ({float(pedestrian.odds_ratio):.2f}) goes with a "
-        f"death more strongly than a run-off ({float(f.run_off_to_pedestrian.odds_ratio_level):.2f})"
-        f": the run-off's odds ratio is {_ratio_ci(f.run_off_to_pedestrian)}. On urban streets "
-        "alone the order reverses. There a run-off has "
-        f"{_ci_of(f.run_off_street)} times the odds and a pedestrian struck "
-        f"{_ci_of(f.pedestrian_street)}, and the run-off's odds ratio is "
-        f"{_ratio_ci(f.run_off_to_pedestrian_street)} "
-        '(<a href="tables/q3_level_ratios.csv">the two crash types against each other</a>).</p>'
-        "<p>A few provinces carry much of the weight in the estimates fitted on urban streets alone "
-        "for a run-off, a pedestrian struck and, further down, a wet surface, so their intervals "
-        f"are probably {_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow.</p>"
+        "<p>At the same number of vehicles, a pedestrian struck goes with a death more strongly "
+        "than a run-off over all zones: the run-off's odds ratio is "
+        f"{_ratio_ci(f.run_off_to_pedestrian)}. On urban streets alone the order reverses, and the "
+        f"run-off's odds ratio is {_ratio_ci(f.run_off_to_pedestrian_street)} "
+        '(<a href="tables/q3_level_ratios.csv">the two crash types against each other</a>). '
+        "There, against a side or front-side collision of two vehicles, a run-off of one has "
+        f"{_ci_of(f.run_off_one_street)} times the odds of a death and a pedestrian struck by one "
+        f"{_ci_of(f.pedestrian_one_street)}.</p>"
     )
     body += figure(
         "s1_forest_fatal",
@@ -1769,7 +1817,12 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_ci_of(f.wet_full_row)} times the odds of a death and rain {_ci_of(f.rain_full_row)} "
         f"({forest}). The wet-surface interval lies below 1 in every model variant, including "
         f"interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'wet')])}) and urban streets "
-        f"({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted separately. These odds ratios "
+        f"({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted separately. The interval for rain "
+        f"does so on interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'rain')])}) and "
+        f"includes 1 on urban streets ({_ci_inline(f.adverse.loc[('street', 'rain')])}). A few "
+        "provinces carry much of the weight in the two estimates on urban streets, so their "
+        f"intervals are probably {_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow. "
+        "These odds ratios "
         "come from the records outside Catalonia, because the regressions do not read the road "
         "surface or the weather in the Catalan ones.</p>"
         "<p>Weather and road surface record much the same thing, so a regression that contains "
@@ -2017,14 +2070,17 @@ def technical_notes(captions: dict[str, str]) -> str:
     )
     body += _location_reading(f)
 
-    lowest, highest, death = f.lowest, f.highest, f.death
-    profiles = f.profiles.drop(columns="year").rename(
-        columns={
-            "profile": "Crash profile",
-            death: "Death",
-            features.outcome_column("serious"): "Death or hospitalisation",
-        }
-    )
+    lowest, highest, furthest, death = f.lowest, f.highest, f.furthest, f.death
+    serious = features.outcome_column("serious")
+    columns = {
+        "profile": "Crash profile",
+        death: "Death, fitted",
+        f"recorded_{death}": "Death, recorded",
+        serious: "Death or hospitalisation, fitted",
+        f"recorded_{serious}": "Death or hospitalisation, recorded",
+        "crashes": "Crashes recorded",
+    }
+    profiles = f.profiles[list(columns)].rename(columns=columns)
     body += (
         '<h3 id="severity-locations">Illustrative crash profiles</h3>'
         f"<p>Turned into probabilities for illustrative crashes in {f.profile_year}, with every "
@@ -2032,7 +2088,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"probability of a death from {_fmt_pct(float(lowest[death]))} "
         f"({str(lowest.profile).lower()}) to {_fmt_pct(float(highest[death]))} "
         f"({str(highest.profile).lower()}). The profiles show the size of the odds ratios, not "
-        f"a forecast for any one crash. In {f.recoded_year} DGT's records for the four Catalan "
+        "a forecast for any one crash. A regression gives a circumstance one odds ratio whatever "
+        "the others are, so its probability for a combination can lie far from the recorded "
+        f"share: of the {_fmt_int(int(furthest.crashes))} crashes recorded with the circumstances "
+        f"of one profile ({str(furthest.profile).lower()}), "
+        f"{_fmt_pct(float(furthest[f'recorded_{death}']))} had a death, against "
+        f"{_fmt_pct(float(furthest[death]))} fitted. "
+        f"In {f.recoded_year} DGT's records for the four Catalan "
         f"provinces code all {_fmt_int(f.streets_recoded)} of their crashes on urban streets as "
         f"road type 14, “other”, where in {f.recoded_year - 1} they coded every one "
         f"({_fmt_int(int(f.year_before.street_crashes))}) as an urban street"
@@ -2041,20 +2103,30 @@ def technical_notes(captions: dict[str, str]) -> str:
             if f.year_after is None
             else (
                 f", and in {f.recoded_year + 1} again coded "
-                f"{_fmt_int(int(f.year_after.street_coded_urban_street))} of the "
-                f"{_fmt_int(int(f.year_after.street_crashes))} the regressions read as one"
+                f"{_fmt_int(int(f.year_after.street_coded_urban_street))} of "
+                f"{_fmt_int(int(f.year_after.street_crashes))} so and the other "
+                f"{_fmt_int(int(f.year_after.street_coded_other))} as 14"
             )
         )
-        + f" ({coding}); the regressions read the crashes of {f.recoded_year} as urban streets "
+        + f" ({coding}); the regressions read the crashes of {f.recoded_year} as urban streets"
+        + (
+            ""
+            if f.year_after is None
+            else f" and those {_fmt_int(int(f.year_after.street_coded_other))} as coded, on an "
+            "“other road”"
+        )
+        + " "
         '(<a href="tables/q3_road_coding.csv">road type of street crashes by year</a>).</p>'
     )
     body += table(
         profiles,
-        f"Fitted probability of each outcome for illustrative crash profiles in {f.profile_year}. "
-        "Circumstances not named are at their reference level, including two vehicles, for the "
-        "pedestrian profile too.",
-        {"Death": "pct", "Death or hospitalisation": "pct"},
-        data=("q3_profiles", "the fitted probabilities of the profiles"),
+        f"Fitted probability of each outcome for illustrative crash profiles in {f.profile_year}, "
+        f"beside the share recorded in the crashes of {f.first_year}–{f.last_year} with the "
+        "circumstances each names. In the fitted probabilities every other circumstance is at its "
+        "reference level; the recorded crashes have any.",
+        {name: "pct" for name in columns.values() if name.startswith("Death")}
+        | {"Crashes recorded": "int"},
+        data=("q3_profiles", "the fitted probabilities and the recorded shares of the profiles"),
     )
 
     shown = f.variants[f.variants.outcome.isin(["fatal", "serious"])].copy()
@@ -2086,8 +2158,8 @@ def technical_notes(captions: dict[str, str]) -> str:
     body += table(
         wide,
         "Odds ratios for a wet surface, rain and a junction under each model variant, for a "
-        "death and for a death or hospitalisation. A blank cell is a condition the variant does "
-        "not contain." + _few_streets_note(f.few_variants),
+        "death and for a death or hospitalisation. A variant that leaves a condition out has no "
+        "row for it." + _few_streets_note(f.few_variants),
     )
 
     treatments = f.treatments

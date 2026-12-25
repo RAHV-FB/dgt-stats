@@ -613,10 +613,13 @@ year and province by province.
   vehicle, against 96-98% a year in their other years and 92-94% in the rest of Spain. A rule read
   on every province and year, fewer than half of those crashes with one vehicle, finds those four
   province-years and no other (`features.pedestrians_among_vehicles`;
-  `reports/tables/dgt_audit_detectors.csv`); the next lowest share is 70%. DGT's yearly table 2.3
-  holds the same units among those of unknown type ("Se desconoce": 719 in 2020, 3,794 in 2021 and
-  1,221 in 2022). The files do not say how many pedestrians a crash struck, so the association
-  analysis leaves the vehicle count of those 2,306 crashes unread.
+  `reports/tables/dgt_audit_detectors.csv`); the next lowest share is 70%, Sevilla province's in
+  2024. It is 70-80% there in every year, against 95% in the other provinces together. The files do
+  not say what the further units are, and the association analysis reads those counts as recorded,
+  so some of Sevilla's pedestrians may stand among its vehicles too. DGT's yearly table 2.3 holds
+  the same units among those of unknown type ("Se desconoce": 719 in 2020, 3,794 in 2021 and 1,221
+  in 2022). The files do not say how many pedestrians a crash struck, so the association analysis
+  leaves the vehicle count of those 2,306 crashes unread.
 - `VISIB_RESTRINGIDA_POR` and `CONDICION_NIVEL_CIRCULA` change their code for a value not known in
   the four Catalan provinces' records. Those give the visibility as `18` (unknown) on 96% of their
   crashes a year in 2016-2020 and 2022, and never in 2021 and 2023-2025, when 60-61% carry 999 and

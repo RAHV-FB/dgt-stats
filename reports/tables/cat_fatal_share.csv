@@ -106,6 +106,33 @@ Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian invol
 Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Travessera / pedestrian involved,350,46,"through-town road, pedestrian involved",0.131429,0.0999988,0.170861,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Zona urbana / no pedestrian involved,7838,494,"urban street, no pedestrian involved",0.0630263,0.0578575,0.0686232,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,"pedestrian involved, by zone",Zona urbana / pedestrian involved,4434,350,"urban street, pedestrian involved",0.0789355,0.0713584,0.0872416,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Carretera / head-on collision,1680,510,"interurban road, head-on collision",0.303571,0.282053,0.325986,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Carretera / other type of crash,9346,1602,"interurban road, other type of crash",0.17141,0.163905,0.179186,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Travessera / head-on collision,81,12,"through-town road, head-on collision",0.148148,0.0868262,0.241334,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Travessera / other type of crash,1099,125,"through-town road, other type of crash",0.11374,0.0962984,0.133872,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Zona urbana / head-on collision,396,17,"urban street, head-on collision",0.0429293,0.0269729,0.0676686,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"head-on collision, by zone",Zona urbana / other type of crash,11876,827,"urban street, other type of crash",0.0696362,0.0651961,0.0743547,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Carretera / dawn or dusk,558,130,"interurban road, dawn or dusk",0.232975,0.199798,0.269803,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Carretera / daylight, clear",7460,1245,"interurban road, daylight, clear",0.16689,0.1586,0.175523,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Carretera / daylight, overcast",637,138,"interurban road, daylight, overcast",0.216641,0.186398,0.25028,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Carretera / night, adequate street lighting",442,67,"interurban road, night, adequate street lighting",0.151584,0.121162,0.18801,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Carretera / night, inadequate street lighting",405,94,"interurban road, night, inadequate street lighting",0.232099,0.193616,0.275616,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Carretera / night, no street lighting",1523,438,"interurban road, night, no street lighting",0.28759,0.265414,0.310835,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Carretera / not specified,1,0,"interurban road, not specified",0,0,0.793457,True
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Travessera / dawn or dusk,72,11,"through-town road, dawn or dusk",0.152778,0.0875062,0.253225,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Travessera / daylight, clear",785,80,"through-town road, daylight, clear",0.101911,0.0826486,0.12505,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Travessera / daylight, overcast",43,5,"through-town road, daylight, overcast",0.116279,0.0507035,0.244794,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Travessera / night, adequate street lighting",197,24,"through-town road, night, adequate street lighting",0.121827,0.0832495,0.174872,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Travessera / night, inadequate street lighting",43,6,"through-town road, night, inadequate street lighting",0.139535,0.0655563,0.272639,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Travessera / night, no street lighting",39,11,"through-town road, night, no street lighting",0.282051,0.165433,0.437756,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Travessera / not specified,1,0,"through-town road, not specified",0,0,0.793457,True
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Zona urbana / dawn or dusk,519,39,"urban street, dawn or dusk",0.0751445,0.0554543,0.101078,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Zona urbana / daylight, clear",8741,547,"urban street, daylight, clear",0.0625787,0.0576907,0.0678509,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Zona urbana / daylight, overcast",226,11,"urban street, daylight, overcast",0.0486726,0.027392,0.0850402,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Zona urbana / night, adequate street lighting",2074,176,"urban street, night, adequate street lighting",0.0848602,0.0736207,0.0976347,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Zona urbana / night, inadequate street lighting",633,60,"urban street, night, inadequate street lighting",0.0947867,0.0743497,0.120112,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone","Zona urbana / night, no street lighting",75,11,"urban street, night, no street lighting",0.146667,0.0839163,0.24385,False
+Catalonia 2010-2023,crash with a death or serious injury,fatal,"lighting, by zone",Zona urbana / not specified,4,0,"urban street, not specified",0,0,0.4899,True
 Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 10 km/h,26,1,posted 10 km/h,0.0384615,0.00682181,0.188932,True
 Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 20 km/h,150,10,posted 20 km/h,0.0666667,0.0366115,0.118364,False
 Catalonia 2010-2023,crash with a death or serious injury,fatal,posted speed limit,posted 30 km/h,1075,81,posted 30 km/h,0.0753488,0.0610377,0.0926842,False

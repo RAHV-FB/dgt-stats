@@ -983,6 +983,13 @@ def _coding_breaks() -> str:
     )
     one_vehicle = struck.pedestrian_one_vehicle / struck.pedestrian_crashes
     one_other_years = one_vehicle.loc[True].drop(counted_year)
+    # The province with the next lowest share, whose counts the analysis reads as recorded.
+    as_recorded = detectors[~detectors.pedestrians_among_vehicles.astype(bool)]
+    as_recorded = as_recorded.assign(
+        share=as_recorded.pedestrian_one_vehicle / as_recorded.pedestrian_crashes
+    ).set_index("province_name")
+    next_lowest = str(as_recorded.share.idxmin())
+    beside = as_recorded.drop(index=next_lowest)
     unread_levels = read_table("q3_recording_regime").set_index(["predictor", "level"])
     vehicles_unread = unread_levels.loc[("vehicles", features.NOT_READ)]
     _require(
@@ -995,6 +1002,11 @@ def _coding_breaks() -> str:
                 vehicles_unread.crashes
             )
             == int(counted.pedestrian_crashes.sum()),
+            "the province with the next lowest share has fewer such crashes with one vehicle in "
+            "every year than the other provinces together": float(
+                as_recorded.share.loc[next_lowest].max()
+            )
+            < float(beside.pedestrian_one_vehicle.sum() / beside.pedestrian_crashes.sum()) - 0.1,
         }
     )
     recodes_item = _owner_recodes(detectors)
@@ -1085,7 +1097,11 @@ def _coding_breaks() -> str:
         '(<a href="tables/dgt_audit_detectors.csv">detectors by province and year</a>). DGT\'s '
         "yearly table of the vehicles involved holds the same units, so the check against it "
         "passes, and the association analysis leaves the vehicle count of those crashes "
-        "unread.</li>"
+        f"unread. The next lowest share is {next_lowest} province's, "
+        f"{_pct_range(as_recorded.share.loc[next_lowest])} a year against "
+        f"{_fmt_pct(beside.pedestrian_one_vehicle.sum() / beside.pedestrian_crashes.sum(), 0)} in "
+        "the other provinces together. The files do not say what the further units are, and the "
+        "analysis reads those counts as recorded.</li>"
         + _owner_break()
         + _basque_owner_break()
         + recodes_item

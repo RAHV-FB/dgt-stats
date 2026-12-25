@@ -83,11 +83,12 @@ def _scores(rolling: pd.DataFrame, estimators: list[str]) -> pd.DataFrame:
 
 def _comparison(rolling: pd.DataFrame, estimators: list[str]) -> pd.DataFrame:
     """Each estimator's scores and their difference from the model's, with paired bootstrap
-    intervals: every estimator over the test years, and the table by road and crash type in each
-    zone, where the crashes may be too few to tell the two apart."""
+    intervals: every estimator over the test years, and the two tables in each zone, where the
+    crashes may be too few to tell a table from the model."""
     subsets = _subsets(rolling)
     compared = {next(iter(subsets)): estimators}
-    compared |= {f"zone: {zone}": ["model", "road_x_crash_table"] for zone in severity_model.ZONES}
+    tables_too = ["model", "road_x_crash_table", "road_x_crash_x_heavy_table"]
+    compared |= {f"zone: {zone}": tables_too for zone in severity_model.ZONES}
     tables = []
     for subset, names in compared.items():
         part = rolling[subsets[subset]]
@@ -231,12 +232,15 @@ def main(argv: list[str] | None = None) -> None:
         ],
         ignore_index=True,
     )
-    # A heavy vehicle involved against none, averaged over every fitted crash as recorded.
-    average = severity_model.average_contrast(fitted, covariance, rec.scenarios)
-    write(pd.concat([contrasts, pd.DataFrame([average])], ignore_index=True), "sev_contrasts")
+    # A heavy vehicle involved against none, averaged over every fitted crash as recorded and over
+    # those on each kind of road.
+    averages = severity_model.average_contrasts(fitted, covariance, rec)
+    write(pd.concat([contrasts, averages], ignore_index=True), "sev_contrasts")
     # What was recorded of the crashes nearest the reference and each worked example.
     estimates = severity_model.expit(x @ fitted.coef)
     write(severity_model.nearest_crashes(rec, estimates), "sev_nearest_crashes")
+    # How often the worked examples' intervals hold the model's own values.
+    write(severity_model.interval_coverage(rec, fitted), "sev_interval_coverage")
     write(severity_model.additivity(final, rec), "sev_additivity")
     best = final_grid[final_grid.best_for_specification].set_index("specification").c
     other = next(s for s in severity_model.SPECIFICATIONS if s != final.specification)

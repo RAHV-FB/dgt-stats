@@ -411,9 +411,10 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
     # The fields the limit names are left unread in those records alone, and read elsewhere.
     assert "the regressions read none of them there, nor the Catalan weather." in section
     assert (
-        f"**Moderate.** In {f.first_year}–{f.last_year}, against a {f.reference_crash}, a "
-        f"pedestrian struck has {f.pedestrian.odds_ratio:.1f} times the odds of a death "
-        f"({f.pedestrian.or_low:.1f}–{f.pedestrian.or_high:.1f}) and a head-on collision "
+        f"**Moderate.** In {f.first_year}–{f.last_year}, against a {f.reference_crash} of two "
+        f"vehicles, a pedestrian struck by one has {f.pedestrian_one.odds_ratio:.1f} times the "
+        f"odds of a death ({f.pedestrian_one.or_low:.1f}–{f.pedestrian_one.or_high:.1f}) and a "
+        "head-on collision "
         f"{f.head_on.odds_ratio:.1f} ({f.head_on.or_low:.1f}–{f.head_on.or_high:.1f}), averages "
         "weighted towards interurban roads"
     ) in section
@@ -454,12 +455,23 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
         "It puts interurban front-side collisions of two cars or vans between junctions too low "
         f"({100 * reference.model_mean:.1f}% against {100 * reference.fatal_share:.1f}% recorded)."
     ) in section
-    # On roads through towns neither ranks better beyond chance, and the section does not say that
-    # the model fails there.
+    # Within a kind of road the model's lead is not always beyond chance: on roads through towns
+    # over neither table, on urban streets not over the one also split by heavy vehicle. The
+    # section says so and does not say that the model fails there.
     gap = pd.read_csv(TABLES_DIR / "sev_comparison.csv")
-    gap = gap[(gap.subset == "zone: through_town") & (gap.metric == "roc_auc_minus_model")]
-    assert (gap.low < 0).all() and (gap.high > 0).all()
-    assert "crashes are too few to tell." in section
+    gap = gap[gap.metric == "roc_auc_minus_model"].set_index(["subset", "estimator"])
+    unclear = gap[gap.index.get_level_values("subset").str.startswith("zone: ") & (gap.high > 0)]
+    assert set(unclear.index) == {
+        ("zone: through_town", "road_x_crash_table"),
+        ("zone: through_town", "road_x_crash_x_heavy_table"),
+        ("zone: urban", "road_x_crash_x_heavy_table"),
+    }
+    assert (unclear.low < 0).all()
+    split = m.pooled.loc["road_x_crash_x_heavy_table"].roc_auc
+    assert (
+        f"than one also split by heavy vehicle ({split:.2f}), though not clearly on every kind of "
+        "road."
+    ) in section
     assert "does not beat" not in section and "except on roads through towns" not in section
 
 

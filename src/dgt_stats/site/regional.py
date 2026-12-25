@@ -460,6 +460,20 @@ def _catalonia_facts() -> SimpleNamespace:
         "head-on collisions are the most often fatal type of crash, by a test against each other "
         "type",
     )
+    # That ranking follows the zones: most head-on collisions are on interurban roads, and on urban
+    # streets alone they are less often fatal than the other crashes.
+    kinds = _dimension(shares, "head-on collision, by zone").set_index("label")
+    head_on_urban = kinds.loc["urban street, head-on collision"]
+    other_urban = kinds.loc["urban street, other type of crash"]
+    head_on_interurban = kinds.loc["interurban road, head-on collision"]
+    _check(
+        head_on_interurban.n > 0.75 * top_type.n
+        and head_on_urban.share < other_urban.share
+        and _fisher(head_on_urban, other_urban) < APART,
+        "catalonia",
+        "most head-on collisions are on interurban roads, and on urban streets a test finds them "
+        "less often fatal than the other crashes",
+    )
     _check(
         heavy.ci_low > overall.share and heavy.share > 2 * overall.share,
         "catalonia",
@@ -494,6 +508,19 @@ def _catalonia_facts() -> SimpleNamespace:
         "catalonia",
         "adequately lit night crashes are the least often fatal, a test tells them apart from "
         "most other lighting conditions, and the page has a phrase for each of the rest",
+    )
+    # The lowest share follows the zones as well: most of these crashes are on urban streets, and
+    # there they are fatal more often than those in clear daylight.
+    lights = _dimension(shares, "lighting, by zone").set_index("label")
+    lit_urban = lights.loc["urban street, night, adequate street lighting"]
+    day_urban = lights.loc["urban street, daylight, clear"]
+    _check(
+        lit_urban.n > 0.7 * lit.n
+        and lit_urban.share > day_urban.share
+        and _fisher(lit_urban, day_urban) < APART,
+        "catalonia",
+        "most crashes under adequate street lighting are on urban streets, where a test finds "
+        "them more often fatal than those in clear daylight",
     )
     # From one year on the file codes Barcelona city's lit streets as inadequately lit
     # (``severity_model.condition_coding``): the two shares without those streets.
@@ -836,8 +863,15 @@ def page_catalonia(captions: dict[str, str]) -> str:
         f"are {_fmt_pct(f.lit_elsewhere)} under adequate lighting, still the lowest, and "
         f"{_fmt_pct(f.poorly_lit_elsewhere)} rather than {_fmt_pct(f.poorly_lit.share)} under "
         "inadequate lighting.</p>"
-        "<p>Head-on collisions were the most often fatal type of crash "
-        f"({_fmt_pct(f.top_type.share)}). Away from a junction {_fmt_pct(f.between.share)} of "
+        "<p>Both rankings follow the zones. Most crashes under adequate lighting "
+        f"({_fmt_pct(f.lit_urban.n / f.lit.n, 0)}) were on urban streets, where few crashes are "
+        f"fatal, and there {_fmt_pct(f.lit_urban.share)} of them were fatal against "
+        f"{_fmt_pct(f.day_urban.share)} of those in clear daylight. Head-on collisions were the "
+        f"most often fatal type of crash ({_fmt_pct(f.top_type.share)}), but most of them "
+        f"({_fmt_pct(f.head_on_interurban.n / f.top_type.n, 0)}) were on interurban roads; on "
+        f"urban streets {_fmt_pct(f.head_on_urban.share)} were fatal, against "
+        f"{_fmt_pct(f.other_urban.share)} of the other crashes there.</p>"
+        f"<p>Away from a junction {_fmt_pct(f.between.share)} of "
         f"crashes were fatal, inside one {_fmt_pct(f.inside.share)}. Every share, with its count "
         f"and interval, is in the {notes}.</p>"
     )

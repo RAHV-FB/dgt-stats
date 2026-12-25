@@ -65,9 +65,9 @@ and crash type is fitted on the same years. The published model is chosen by the
 every year (validation on the last two) and refitted on all of them (:func:`final_choice`). The
 covariance of its coefficients comes from a bootstrap of the training crashes; every interval is
 ``expit(x'b +- 1.96 sqrt(x'Vx))`` or its delta-method extension to a ratio or difference of two
-scenarios. The intervals are conditional on the chosen specification and penalty, and, centred
-on shrunken coefficients, can cover the model's own share less often than 95% for unusual
-combinations of inputs.
+scenarios. The intervals are conditional on the chosen specification and penalty, and centred on
+shrunken coefficients; :func:`interval_coverage` measures how often they hold the model's own
+values, which for an urban street is less often than 95%.
 """
 
 from __future__ import annotations
@@ -169,7 +169,7 @@ JUNCTION: dict[str, str] = {
     "approach": "Within 50 m of a junction",
 }
 SPEED_LIMITS: dict[str, str] = {
-    "not_recorded": "None recorded (generic limit)",
+    "not_recorded": "Generic limit for the type of road (none posted)",
     "10_30": "Posted 10–30 km/h",
     "40_50": "Posted 40–50 km/h",
     "60_70": "Posted 60–70 km/h",
@@ -970,7 +970,7 @@ def predict_chosen(
 # The test years. The first has six years of crashes before it; the last is the file's last, which
 # nested_rolling checks.
 ROLLING_TEST_YEARS: tuple[int, ...] = tuple(range(2016, 2024))
-# The benchmark table, declared before the test: fatal shares by road and crash type. A second
+# The benchmark table: fatal shares by road and crash type. A second
 # table also splits by whether a heavy vehicle was involved, which the model associates with about
 # twice the fatal share. That input was picked after results on every year had been seen: the
 # table shows how much of the model's lead a single further column takes.
@@ -979,7 +979,7 @@ HEAVY_TABLE_KEYS = (*TABLE_KEYS, "heavy_vehicle")
 
 
 def _trees(seed: int = SEED):
-    """Gradient-boosted trees on the model's inputs, with settings set in advance. Each fit stops
+    """Gradient-boosted trees on the model's inputs, with fixed settings. Each fit stops
     adding rounds, at most 250, once ten in a row bring no gain on a random tenth of its training
     crashes: scikit-learn's default for this many crashes, written out here."""
     from sklearn.compose import ColumnTransformer
@@ -1056,7 +1056,7 @@ def nested_rolling(rec: Records | None = None, comparators: bool = True) -> Nest
     two, score those two), the model is refitted on all years before ``t`` and predicts ``t``.
     The table of fatal shares by road and crash type is fitted on the same years. With
     ``comparators``, also the table that splits by heavy vehicle as well, gradient-boosted trees
-    on the same inputs and years (settings set in advance; at most 250 rounds, stopped early on a
+    on the same inputs and years (fixed settings; at most 250 rounds, stopped early on a
     random tenth of each year's training crashes), the model chosen by the same rule without the
     option of province intercepts, and the crashes left out for their owner field, scored by each
     year's fit under each rule of ``LEFT_OUT_NETWORKS`` for placing them on a network."""
@@ -1237,6 +1237,12 @@ URBAN_REFERENCE: dict[str, object] = REFERENCE_SCENARIO | {"road": "urban_street
 # The base of the rows that average over the crashes a model was fitted on instead of starting
 # from a reference crash.
 AVERAGE_BASE = "every fitted crash"
+# The bases of the same average within one kind of road, in ``sev_contrasts``.
+AVERAGE_ZONE_BASES = {
+    "urban": f"{AVERAGE_BASE} on urban streets",
+    "through_town": f"{AVERAGE_BASE} on roads through towns",
+    "interurban": f"{AVERAGE_BASE} on interurban roads",
+}
 # The changes of the interurban reference crash that the model page quotes, as (input, level). None
 # is a change of the light or of the hour, some of which pair conditions that do not occur together
 # (:func:`_variants`), or one to heavy rain, which would rest on a single crash recorded in the
@@ -1388,6 +1394,52 @@ def standardised_contrast(
     }
 
 
+def interval_coverage(rec: Records, fitted: Fitted, n_sets: int = 300) -> pd.DataFrame:
+    """How often the intervals of the reference crash and the worked examples hold the model's own
+    values: ``n_sets`` sets of outcomes are drawn from ``fitted``'s chances for the recorded
+    crashes, the model is refitted to each with the same penalty, and each interval is built as the
+    published one, with the sandwich covariance in place of the bootstrap's to save time.
+
+    The penalty pulls the refitted terms towards zero, so an interval centred on them can hold the
+    value the outcomes were drawn from less often than 95% where the terms are large and rest on few
+    deaths. The outcomes are drawn from the shrunken model: were the true terms further from zero,
+    the intervals would hold them less often still."""
+    x = design_matrix(rec.scenarios, fitted.columns)
+    chance = expit(x @ fitted.coef)
+    shrinkage = np.diag(1 / (fitted.c * column_scales(fitted.columns) ** 2))
+    examples = [("reference", "reference"), *WORKED_EXAMPLES]
+
+    def rows(fit: Fitted, covariance: np.ndarray) -> pd.DataFrame:
+        out = scenario_contrasts(fit, covariance, REFERENCE_SCENARIO).set_index(["input", "level"])
+        base = out.iloc[0]
+        shares = ["probability", "probability_low", "probability_high"]
+        out.loc[examples[0], shares] = base[[f"base_{name}" for name in shares]].to_numpy()
+        return out.loc[examples]
+
+    truth = rows(fitted, np.zeros_like(shrinkage))
+    rng = np.random.default_rng(SEED)
+    held, shift = np.zeros((len(examples), 2)), np.zeros(len(examples))
+    for _ in range(n_sets):
+        drawn = (rng.random(len(chance)) < chance).astype(int)
+        refit = fit_logistic(x, drawn, fitted.c, fitted.columns)
+        p = expit(x @ refit.coef)
+        information = (x * (p * (1 - p))[:, None]).T @ x
+        inverse = np.linalg.inv(information + shrinkage)
+        found = rows(refit, inverse @ information @ inverse)
+        for j, name in enumerate(("probability", "ratio")):
+            low, high = found[f"{name}_low"], found[f"{name}_high"]
+            held[:, j] += low.le(truth[name]) & truth[name].le(high)
+        shift += np.log((found.ratio / truth.ratio).to_numpy(dtype=float))
+    out = pd.DataFrame(examples, columns=["input", "level"])
+    changed = out.input.ne("reference").to_numpy()
+    out["simulated_sets"] = n_sets
+    out["probability_coverage"] = held[:, 0] / n_sets
+    out["ratio_coverage"] = np.where(changed, held[:, 1] / n_sets, np.nan)
+    out["ratio"] = np.where(changed, truth.ratio.to_numpy(dtype=float), np.nan)
+    out["mean_refitted_ratio"] = out.ratio * np.exp(shift / n_sets)
+    return out
+
+
 # The inputs that make a recorded crash one of the kind a scenario describes, besides its zone.
 KIND_OF_CRASH = ("crash_type", "junction", "units", *USERS)
 
@@ -1511,6 +1563,16 @@ def average_contrast(
     )
 
 
+def average_contrasts(fitted: Fitted, covariance: np.ndarray, rec: Records) -> pd.DataFrame:
+    """A heavy vehicle's :func:`average_contrast` over every fitted crash, and over those on each
+    kind of road, where the model's terms may differ."""
+    rows = [average_contrast(fitted, covariance, rec.scenarios)]
+    for zone, base in AVERAGE_ZONE_BASES.items():
+        within = rec.scenarios[rec.zones == zone]
+        rows.append(average_contrast(fitted, covariance, within) | {"base": base})
+    return pd.DataFrame(rows)
+
+
 # The variants of :func:`sensitivity`, as the ``variant`` column of ``sev_sensitivity`` names them,
 # beside the ways of keeping the crashes left out (``LEFT_OUT_HANDLINGS``).
 PUBLISHED = "published"
@@ -1596,7 +1658,9 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
     """Key contrasts, and a heavy vehicle's averaged over the crashes fitted, from models fitted
     separately on two periods, the halves of the file's years, and on two areas, with the published
     model's specification and penalty. A province's row compares it with the base's province, so a
-    subset without crashes of both, as each of the two areas is, has none."""
+    subset without crashes of both, as each of the two areas is, has none. Each row has the number
+    of the subset's crashes with its level: where they are few, the penalty holds the ratio near 1
+    and its interval is narrow."""
     rec = rec or records()
     years, y, frame = rec.years, rec.y, rec.frame
     first, last = years.min(), years.max()
@@ -1616,7 +1680,8 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
         covariance = np.cov(draws, rowvar=False)
         fitted_provinces = set(rec.scenarios.province[mask])
         for base_name, base in (("interurban", REFERENCE_SCENARIO), ("urban", URBAN_REFERENCE)):
-            table = scenario_contrasts(fitted, covariance, base)
+            table = scenario_contrasts(fitted, covariance, base, rec.scenarios[mask])
+            table = table.drop(columns="crashes_like_scenario")
             absent = [
                 name == "province" and not {level, base["province"]} <= fitted_provinces
                 for name, level in zip(table.input, table.level)
@@ -1625,7 +1690,6 @@ def stability(choice: Choice, rec: Records | None = None) -> pd.DataFrame:
             table.insert(0, "base", base_name)
             rows.append(table.assign(subset=label, crashes=int(mask.sum())))
         average = average_contrast(fitted, covariance, rec.scenarios[mask])
-        del average["crashes_with_level"]
         rows.append(pd.DataFrame([average]).assign(subset=label, crashes=int(mask.sum())))
     out = pd.concat(rows, ignore_index=True)
     return out[["subset", *[col for col in out.columns if col != "subset"]]]
@@ -1692,8 +1756,9 @@ def condition_coding() -> pd.DataFrame:
     contradicts or that changes from one year to another: crashes in rain on interurban roads,
     coded as on a dry surface; crashes from 01:00 to 04:59, when it is dark all year
     (``features.DARK_HOURS``), coded as in daylight; and night crashes on Barcelona city's lit
-    streets, coded as poorly lit. Each count is also given for the fatal crashes, which shows
-    whether the coding follows the outcome, and for the crashes the model is fitted on."""
+    streets, coded as poorly lit. Each count is also given for the fatal crashes, for the crashes
+    the model is fitted on and for the fatal ones of these, which show whether the coding that the
+    model reads follows the outcome."""
     from dgt_stats.features import DARK_HOURS
     from dgt_stats.microdata import catalonia
 
@@ -1720,6 +1785,7 @@ def condition_coding() -> pd.DataFrame:
         "crashes": pd.Series(True, index=frame.index),
         "fatal": frame.fatal == 1,
         "fitted": ~road.isin(EXCLUDED_ROADS),
+        "fitted_fatal": ~road.isin(EXCLUDED_ROADS) & (frame.fatal == 1),
     }
     rows = []
     for check, (group, coded) in checks.items():

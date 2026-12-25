@@ -68,18 +68,30 @@ MAX_LOG_ODDS = 10.0
 MIN_RCOND = 1e-6
 MIN_REFERENCE_CRASHES = 10
 
-# Named crash profiles for the predicted-probability table; unspecified predictors sit at reference.
+# Named crash profiles for the predicted-probability table. Each gives every circumstance its name
+# does, those at the reference level too, so that the crashes with them can be counted; every other
+# predictor sits at its reference.
 PROFILES: dict[str, dict[str, str]] = {
-    "Urban street, side or front-side collision, daylight, two vehicles": {},
-    "Urban street, pedestrian struck, dark with lighting": {
+    "Urban street, side or front-side collision, daylight, two vehicles": {
+        "zone": "street",
+        "road": "urban street",
+        "crash_type": "side or front-side collision",
+        "lighting": "daylight",
+        "vehicles": "2 vehicles",
+    },
+    "Urban street, pedestrian struck, dark with lighting, one vehicle": {
+        "zone": "street",
+        "road": "urban street",
         "crash_type": "pedestrian struck",
         "lighting": "dark, street lighting",
+        "vehicles": "1 vehicle",
     },
     "Conventional road, head-on collision, daylight, two vehicles": {
         "zone": "interurban road",
         "road": "conventional",
         "crash_type": "head-on collision",
-        "alignment": "straight",
+        "lighting": "daylight",
+        "vehicles": "2 vehicles",
     },
     "Conventional road, run-off in a curve, dark without lighting, one vehicle, 00:00–06:59": {
         "zone": "interurban road",
@@ -94,13 +106,13 @@ PROFILES: dict[str, dict[str, str]] = {
         "zone": "interurban road",
         "road": "motorway",
         "crash_type": "rear-end or chain collision",
-        "alignment": "straight",
+        "lighting": "daylight",
+        "vehicles": "2 vehicles",
     },
     "Autovía, run-off, dark without lighting, one vehicle, weekend, 00:00–06:59": {
         "zone": "interurban road",
         "road": "autovía",
         "crash_type": "run-off or overturn",
-        "alignment": "straight",
         "lighting": "dark, no lighting",
         "vehicles": "1 vehicle",
         "weekend": "weekend",
@@ -1489,6 +1501,57 @@ def level_ratios(
     return pd.DataFrame.from_records(records)
 
 
+# The crash types that mostly have one vehicle, while their reference, a side or front-side
+# collision, has two or more. The number of vehicles is a predictor, so a crash type's own odds
+# ratio compares crashes of as many vehicles, which these types and the reference hardly ever are.
+ONE_VEHICLE_TYPES: tuple[str, ...] = ("pedestrian struck", "run-off or overturn")
+ONE_VEHICLE = "1 vehicle"
+
+
+def one_vehicle_types(
+    frame: pd.DataFrame, fits: dict[str, Fit], types: tuple[str, ...] = ONE_VEHICLE_TYPES
+) -> pd.DataFrame:
+    """The odds ratio of each crash type in ``types`` with one vehicle against the reference crash
+    type with two, the reference number of vehicles, in each fit of ``fits`` (keyed by stratum, as
+    in :func:`level_ratios`): ``exp(b_type + b_one_vehicle)``, with its 95% interval from the fit's
+    covariance, ``var(a) + var(b) + 2 cov(a, b)``. ``odds_ratio_same_vehicles`` is the crash type's
+    own, at the same number of vehicles, and ``share_one_vehicle`` and ``share_one_vehicle_against``
+    are the shares of the two types' crashes with one vehicle. The interval follows the rules of
+    :func:`odds_ratios`, with the sum's own ``effective_df`` and ``cr2_width_ratio``."""
+    from scipy import stats
+
+    z = float(stats.norm.ppf(0.975))
+    against = str(frame.crash_type.cat.categories[0])
+    records = []
+    for stratum, fit in fits.items():
+        rows = frame if stratum == ALL_ZONES else zone_rows(frame, stratum)
+        one = rows.vehicles == ONE_VEHICLE
+        shares = {level: float(one[rows.crash_type == level].mean()) for level in (against, *types)}
+        for level in types:
+            columns = [f"crash_type={level}", f"vehicles={ONE_VEHICLE}"]
+            estimate, se, df, cr2_se = np.nan, np.nan, np.nan, np.nan
+            if all(column in fit.params.index for column in columns):
+                estimate, se, df, cr2_se = _combination(fit, pd.Series(1.0, index=columns))
+            records.append(
+                {
+                    "outcome": fit.outcome,
+                    "stratum": stratum,
+                    "level": level,
+                    "against": against,
+                    "crashes": int((rows.crash_type == level).sum()),
+                    "share_one_vehicle": shares[level],
+                    "share_one_vehicle_against": shares[against],
+                    "odds_ratio_same_vehicles": float(np.exp(fit.params.get(columns[0], np.nan))),
+                    "odds_ratio": float(np.exp(estimate)),
+                    "or_low": float(np.exp(estimate - z * se)),
+                    "or_high": float(np.exp(estimate + z * se)),
+                    "effective_df": df,
+                    "cr2_width_ratio": _width_ratio(df, cr2_se, se),
+                }
+            )
+    return pd.DataFrame.from_records(records)
+
+
 def zone_strata(
     frame: pd.DataFrame, outcome: str = "fatal", fits: dict[str, Fit] | None = None
 ) -> pd.DataFrame:
@@ -1555,16 +1618,26 @@ def _profile_design(frame: pd.DataFrame, fit: Fit, settings: dict[str, str]) -> 
 def profiles(frame: pd.DataFrame, fits: dict[str, Fit]) -> pd.DataFrame:
     """Predicted probability of each outcome for the named crash profiles in ``PROFILE_YEAR`` (the
     ``year`` column, when the fits have a year term), one column per outcome named by what it is
-    (``features.outcome_column``)."""
+    (``features.outcome_column``). Beside them, the ``crashes`` of the frame with the circumstances
+    the profile names, whatever their others, and the share of these with each outcome
+    (``recorded_`` and its column): the fits are main effects, so they can miss a combination."""
     has_year = any("year" in fit.predictors for fit in fits.values())
     records = []
     for name, settings in PROFILES.items():
         record: dict[str, object] = {"profile": name}
         if has_year:
             record["year"] = int(settings.get("year", PROFILE_YEAR))
+        named = np.ones(len(frame), dtype=bool)
+        for predictor, level in settings.items():
+            if predictor != "year":
+                named &= frame[predictor].eq(level).to_numpy(dtype=bool)
         for outcome, fit in fits.items():
             value = float(predict(fit, _profile_design(frame, fit, settings))[0])
             record[features.outcome_column(outcome)] = value
+        record["crashes"] = int(named.sum())
+        for outcome in fits:
+            column = f"recorded_{features.outcome_column(outcome)}"
+            record[column] = float(frame.loc[named, outcome].mean())
         records.append(record)
     return pd.DataFrame.from_records(records)
 
@@ -1594,7 +1667,7 @@ ADVERSE_LEVELS: tuple[tuple[str, str], ...] = (
 
 # Model variants that test the two obvious explanations: that weather and surface are measuring
 # each other (each left out in turn), and that the effect is really about where adverse weather
-# falls (interurban roads and urban streets fitted apart, for the wet surface and the junction).
+# falls (interurban roads and urban streets fitted apart).
 ADVERSE_VARIANTS: dict[str, dict[str, object]] = {
     "full": {"label": "Full model", "drop": (), "subset": None, "levels": ADVERSE_LEVELS},
     "no_surface": {
@@ -1613,13 +1686,13 @@ ADVERSE_VARIANTS: dict[str, dict[str, object]] = {
         "label": "Interurban roads only",
         "drop": ("zone",),
         "subset": ("zone", "interurban road"),
-        "levels": ADVERSE_LEVELS[1:],
+        "levels": ADVERSE_LEVELS,
     },
     "street": {
         "label": "Urban streets only",
         "drop": ("zone", "road"),
         "subset": ("zone", "street"),
-        "levels": ADVERSE_LEVELS[1:],
+        "levels": ADVERSE_LEVELS,
     },
 }
 

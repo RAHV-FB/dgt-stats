@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 from scipy import stats
 
@@ -21,6 +22,7 @@ from dgt_stats.metrics import share_ratio
 from dgt_stats.severity_model import (
     ANY_UNSPECIFIED,
     AVERAGE_BASE,
+    AVERAGE_ZONE_BASES,
     C_LIMITS,
     LEFT_OUT_HANDLINGS,
     LEFT_OUT_NETWORKS,
@@ -32,6 +34,7 @@ from dgt_stats.severity_model import (
     WITH_FRONT_SIDE_VEHICLES,
     WITHOUT_SURFACE_AND_LIGHTING,
     WORKED_EXAMPLES,
+    ZONES,
 )
 from dgt_stats.site.components import (
     DOCS_URL,
@@ -39,6 +42,7 @@ from dgt_stats.site.components import (
     _fmt_int,
     _fmt_pct,
     _join,
+    _ordinal,
     downloads,
     evidence_note,
     figure,
@@ -183,8 +187,9 @@ def _examples_table(contrasts: pd.DataFrame, nearest: pd.DataFrame) -> str:
         "Estimated and recorded share of crashes that were fatal, among crashes with a death or "
         "serious injury. The reference crash is a front-side collision between two cars or vans on "
         "a conventional regional road in the province of Barcelona, between junctions, in "
-        "daylight, fine weather and on a dry surface, between 10:00 and 13:59, with no posted "
-        "limit recorded. Each row changes one circumstance, and with it the number of vehicles or "
+        "daylight, fine weather and on a dry surface, between 10:00 and 13:59, where no limit was "
+        "posted and the generic limit for the type of road applied. Each row changes one "
+        "circumstance, and with it the number of vehicles or "
         "the pedestrian it implies. The nearest crashes are those recorded in the same zone "
         "(interurban roads or urban streets) with the row's crash type, position at a junction, "
         "number of vehicles and road users, and in the row that changes it the posted limit; "
@@ -361,6 +366,7 @@ def _facts() -> SimpleNamespace:
         "in every tenth of the crashes, the model's and the table's predictions lie inside the "
         "95% interval of the observed share",
     )
+    close_groups = model_groups[inside & (model_groups.apply(_inside_by, axis=1) < EDGE)]
     misses = _misses(scores)
     miss_years = [str(row.subset) for row in yearly_scores.itertuples() if _outside(row)]
     published = choices[choices.fit == "published model"].iloc[0]
@@ -389,6 +395,17 @@ def _facts() -> SimpleNamespace:
     _check(
         1.75 <= float(average_heavy.ratio) <= 2.25 and float(average_heavy.ratio_low) > 1.5,
         "averaged over every fitted crash, a heavy vehicle goes with about twice the estimate",
+    )
+    # The same average within one kind of road, where the model's terms may differ.
+    average_by_zone = {
+        zone: contrasts[contrasts.base == base].set_index(["input", "level"]).loc[HEAVY]
+        for zone, base in AVERAGE_ZONE_BASES.items()
+    }
+    _check(
+        all(float(row.ratio_low) > 1 for row in average_by_zone.values())
+        and float(average_by_zone["urban"].ratio) > float(average_by_zone["interurban"].ratio),
+        "averaged over one kind of road, a heavy vehicle goes with a clearly higher estimate on "
+        "each, by a higher ratio on urban streets than on interurban roads",
     )
     variants = read_table("sev_sensitivity")
     averages = variants[variants.base == AVERAGE_BASE].set_index("variant").ratio.astype(float)
@@ -464,6 +481,21 @@ def _facts() -> SimpleNamespace:
         "in the records, head-on collisions and single cars running off the road were less often "
         "fatal than collisions like the reference, beyond chance",
     )
+    # How often the interval of each worked example's ratio holds the model's own ratio, in outcomes
+    # drawn from the model and refitted (``severity_model.interval_coverage``).
+    coverage = read_table("sev_interval_coverage").set_index(["input", "level"])
+    coverage_sets = int(coverage.simulated_sets.iloc[0])
+    coverage_street = coverage.loc[URBAN_STREET]
+    coverage_others = coverage.drop(index=[REFERENCE, URBAN_STREET]).ratio_coverage
+    coverage_shift = np.log(coverage.mean_refitted_ratio / coverage.ratio).drop(index=REFERENCE)
+    _check(
+        float(coverage_street.ratio_coverage) < 0.93 <= coverage_others.min()
+        and coverage_shift.abs().idxmax() == URBAN_STREET
+        and float(coverage_street.ratio) < float(coverage_street.mean_refitted_ratio) < 1,
+        "in outcomes drawn from the model, the penalty pulls the urban street's ratio towards 1, "
+        "more than any other worked example's, and its interval holds the model's own less often "
+        "than 95%, while those of the others hold theirs about that often",
+    )
     # Each worked example's ratio as the records alone would give it, with its interval.
     recorded_ratios = {
         example: share_ratio(
@@ -492,19 +524,21 @@ def _facts() -> SimpleNamespace:
     raised = interurban.loc[[HEAD_ON, RUN_OFF, PEDESTRIAN]]
     term_ratios = {
         example: [float(variant_ratios.loc[(name, *example)]) for name in with_term]
-        for example in (*raised.index, HEAVY)
+        for example in (*raised.index, HEAVY, URBAN_STREET)
     }
     without_rise = [ratio for example in raised.index for ratio in term_ratios[example]]
     _check(
         bool((raised.ratio_low > 1).all())
+        and all(set(moved(name)) == set(term_ratios) for name in with_term)
         and all(
             max(ratios) < float(interurban.loc[example].ratio_low)
             for example, ratios in term_ratios.items()
         )
-        and min(term_ratios[HEAVY]) > 1,
+        and min(term_ratios[HEAVY]) > 1
+        and len({f"{ratio:.2f}" for ratio in term_ratios[URBAN_STREET]}) == 1,
         "with a term for collisions like the reference, the ratios of a head-on collision, a car "
-        "running off the road, a pedestrian struck and a heavy vehicle fall below their "
-        "intervals, a heavy vehicle's to above 1",
+        "running off the road, a pedestrian struck, a heavy vehicle and an urban street, and of no "
+        "other worked example, fall below their intervals, a heavy vehicle's to above 1",
     )
     _check(
         all(abs(float(averages[name] / averages[PUBLISHED]) - 1) < 0.05 for name in with_term),
@@ -736,6 +770,11 @@ def _facts() -> SimpleNamespace:
         "the model ranks crashes better than the table that also splits by heavy vehicle, by "
         "less than it beats the two-way table",
     )
+    # The model's lead over that table within each kind of road.
+    zone_heavy_gap = {
+        name: leads.loc[(f"zone: {name}", "road_x_crash_x_heavy_table", "roc_auc_minus_model")]
+        for name in ZONES
+    }
     _check(
         float(zone["interurban"].roc_auc) == max(float(z.roc_auc) for z in zone.values())
         and float(zone["interurban"].roc_auc) > float(zone["urban"].roc_auc) > 0.6,
@@ -745,6 +784,12 @@ def _facts() -> SimpleNamespace:
         float(town_gap.low) < 0 < float(town_gap.high),
         "on roads through towns the crashes are too few to tell whether the model or the table "
         "ranks better",
+    )
+    _check(
+        [name for name, row in zone_heavy_gap.items() if float(row.high) < 0] == ["interurban"]
+        and all(float(row.low) < 0 for row in zone_heavy_gap.values()),
+        "within a kind of road the model ranks crashes better than the table that also splits by "
+        "heavy vehicle beyond chance on interurban roads alone",
     )
     _check(
         float(calc.roc_auc) > max(float(z.roc_auc) for z in zone.values())
@@ -855,9 +900,12 @@ def _facts() -> SimpleNamespace:
 
     def by_outcome(row: pd.Series) -> float:
         """The p-value of Fisher's test that a code is as common on the fatal crashes as on the
-        others, among all the file's crashes."""
-        fatal, others = row.fatal_coded_so, row.crashes_coded_so - row.fatal_coded_so
-        counts = [[fatal, row.fatal - fatal], [others, row.crashes - row.fatal - others]]
+        others, among the crashes the model is fitted on."""
+        fatal, others = row.fitted_fatal_coded_so, row.fitted_coded_so - row.fitted_fatal_coded_so
+        counts = [
+            [fatal, row.fitted_fatal - fatal],
+            [others, row.fitted - row.fitted_fatal - others],
+        ]
         return float(stats.fisher_exact(counts).pvalue)
 
     _check(
@@ -976,6 +1024,17 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"with further terms, {OTHER_FORM_WORDS[f.rejected]}, without the road surface and the "
         "lighting, with the crashes the model leaves out kept, and refitted on "
         f"{f.first_period} or on {f.second_period} alone.</p>"
+        "<p>By kind of road the averaged ratio is "
+        f"{_ratio_text(f.average_by_zone['urban'])} on urban streets, "
+        f"{_ratio_text(f.average_by_zone['interurban'])} on interurban roads and "
+        f"{_ratio_text(f.average_by_zone['through_town'])} on roads through towns, where the "
+        "published model gives the provincial average instead. On urban streets the records show a "
+        "clear excess only where a pedestrian, a cyclist or a rider was involved "
+        '(<a href="#other-choices">below</a>).</p>'
+        "<p>Each average changes the heavy vehicle alone and keeps the recorded number of vehicles "
+        "and pedestrians, so it also reads the model's term in crashes that could not hold one more, "
+        "such as those of one car: it shows what the model's terms do, not a crash that can "
+        "happen.</p>"
     )
     body += (
         "<p>The table below starts from one crash on a regional road and changes one circumstance "
@@ -990,24 +1049,26 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "<p>The model puts the reference crash too low: of the "
         f"{_fmt_int(f.like_reference.crashes)} recorded collisions like it "
         f"{_fmt_pct(f.like_reference.fatal_share)} were fatal, against a mean estimate of "
-        f"{_fmt_pct(f.like_reference.model_mean)}. That raises the ratios to it, except the urban "
-        "street's: the model puts that crash too low by a larger factor "
+        f"{_fmt_pct(f.like_reference.model_mean)}. That raises the ratios to it, and all but the "
+        "urban street's lie above those of the recorded shares. The model puts the crash on an "
+        "urban street too low by a larger factor "
         f"({_fmt_pct(f.like_urban.fatal_share)} of {_fmt_int(f.like_urban.crashes)} recorded, "
-        f"{_fmt_pct(f.like_urban.model_mean)} estimated), so its ratio lies below that of the "
-        "recorded shares, though the gap is within chance. In the records, head-on collisions and "
-        "single cars running off the road were fatal less often than collisions like the "
-        "reference, not more.</p>"
+        f"{_fmt_pct(f.like_urban.model_mean)} estimated), so its ratio lies below, though the gap "
+        "is within chance. In the records, head-on collisions and single cars running off the road "
+        "were fatal less often than collisions like the reference, not more.</p>"
     )
     body += (
-        "<p>With terms for such collisions added to the model, the ratios of a head-on collision, "
-        "a car running off the road and a pedestrian struck are "
-        f"{min(f.without_rise):.2f}–{max(f.without_rise):.2f} instead of "
-        f"{float(f.raised.ratio.min()):.2f}–{float(f.raised.ratio.max()):.2f}, and that of a "
-        f"heavy vehicle is {' or '.join(f'{ratio:.2f}' for ratio in f.term_ratios[HEAVY])}, "
-        "depending on the terms, instead of "
-        f"{float(f.heavy.ratio):.2f}. The published model has no such terms: they were found on "
-        "every year, the test years included, so none is left to test them on. The average over "
-        "all crashes hardly depends on them ("
+        "<p>With terms for such collisions added to the model, "
+        f"{_words(len(f.term_ratios))} of the table's ratios fall below their intervals: those of a "
+        "head-on collision, a car running off the road and a pedestrian struck, from "
+        f"{float(f.raised.ratio.min()):.2f}–{float(f.raised.ratio.max()):.2f} to "
+        f"{min(f.without_rise):.2f}–{max(f.without_rise):.2f}; a heavy vehicle's, from "
+        f"{float(f.heavy.ratio):.2f} to "
+        f"{' or '.join(f'{ratio:.2f}' for ratio in f.term_ratios[HEAVY])}, depending on the terms; "
+        f"and an urban street's, from {float(f.interurban.loc[URBAN_STREET].ratio):.2f} to "
+        f"{f.term_ratios[URBAN_STREET][0]:.2f}. The published model has no such terms: they were "
+        "found on every year, the test years included, so none is left to test them on. The "
+        "average over all crashes hardly depends on them ("
         f"{' or '.join(f'{float(f.averages[name]):.2f}' for name in f.with_term)} with them, "
         f"{float(f.average_heavy.ratio):.2f} without).</p>"
     )
@@ -1018,7 +1079,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
         "crash on an urban street the model finds no clear difference within a junction "
         f"({_ratio_text(f.urban_junction, ', ')}) or for a head-on collision "
         f"({_ratio_text(f.urban_head_on, ', ')}), and a higher share at a posted limit of "
-        f"40–50 km/h ({_ratio_text(f.urban_limit, ', ')}).</p>"
+        "40–50 km/h than where the generic limit applied "
+        f"({_ratio_text(f.urban_limit, ', ')}).</p>"
         f"<p>Refitted separately on {f.first_period} and on {f.second_period}, "
         f"{_words(len(f.held))} of the "
         f"{_words(len(EXAMPLES))} ratios in the table keep an interval on the same side of 1. "
@@ -1045,6 +1107,15 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{float(f.interurban.loc[URBAN_STREET].ratio):.2f} on an urban street, and "
         f"{ratio_in(OTHER_SPECIFICATION, LOW_LIMIT)} instead of "
         f"{float(f.interurban.loc[LOW_LIMIT].ratio):.2f} at a posted limit of 40–50 km/h.</p>"
+        "<p>The penalty that steadies the model also pulls its terms towards no difference, most "
+        f"on an urban street. In {_fmt_int(f.coverage_sets)} sets of outcomes drawn from the model "
+        "itself, each refitted, that row's ratio averaged "
+        f"{float(f.coverage_street.mean_refitted_ratio):.2f} where the model's own is "
+        f"{float(f.coverage_street.ratio):.2f}, and its 95% interval held the model's own in "
+        f"{_fmt_int(round(f.coverage_sets * f.coverage_street.ratio_coverage))} of them. Those of "
+        "the other rows held theirs in "
+        f"{_fmt_int(round(f.coverage_sets * f.coverage_others.min()))}–"
+        f"{_fmt_int(round(f.coverage_sets * f.coverage_others.max()))}.</p>"
     )
     body += (
         f"<p>The model also leaves out {_fmt_int(f.excluded.crashes)} crashes on conventional "
@@ -1095,8 +1166,8 @@ def page_severity_models(captions: dict[str, str]) -> str:
     body += '<h2 id="ranking">It ranks crashes better than a table, but only moderately</h2>'
     body += (
         "<p>Each year was predicted by a model whose settings and coefficients came only from "
-        "the years before it. The benchmark, set before the test, is a two-way table of the "
-        "fatal share of each road and crash type, fitted on the same years. Over the "
+        "the years before it. The benchmark is a two-way table of the fatal share of each road "
+        "and crash type, fitted on the same years. Over the "
         f"{_fmt_int(f.calc.n)} crashes of {f.first_test}–{f.last_test} the model's ROC-AUC, the "
         "chance that it rates a fatal crash above a non-fatal one, each picked at random, is "
         f"{_auc(f.calc.roc_auc)} and the table's {_auc(f.tab.roc_auc)} (the table below); the "
@@ -1118,6 +1189,15 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.zone['through_town'].positives)} of them fatal, are too few to tell which "
         "ranks better: the model's lead lies between "
         f"{_auc_gap(-f.town_gap.high)} and {_auc_gap(-f.town_gap.low)} (95% interval).</p>"
+        "<p>Against the table that also splits by heavy vehicle, the lead within one kind of road "
+        "is clear only on interurban roads "
+        f"({_auc_gap(-f.zone_heavy_gap['interurban'].high)}–"
+        f"{_auc_gap(-f.zone_heavy_gap['interurban'].low)}, 95% interval). On urban streets it lies "
+        f"between {_auc_gap(-f.zone_heavy_gap['urban'].high)} and "
+        f"{_auc_gap(-f.zone_heavy_gap['urban'].low)} and on roads through towns between "
+        f"{_auc_gap(-f.zone_heavy_gap['through_town'].high)} and "
+        f"{_auc_gap(-f.zone_heavy_gap['through_town'].low)}, so the records cannot tell there "
+        "which ranks better.</p>"
     )
     body += _ranking_table(f)
     body += (
@@ -1141,17 +1221,31 @@ def page_severity_models(captions: dict[str, str]) -> str:
         f"to {_fmt_pct(f.model_groups.observed.max(), 0)} fatal, the table's from about "
         f"{_fmt_pct(f.table_groups.observed.min(), 0)} to "
         f"{_fmt_pct(f.table_groups.observed.max(), 0)}; every group's prediction lies within the "
-        "95% interval of the share observed.",
+        "95% interval of the share observed"
+        + "".join(
+            f", that of the model's {_ordinal(int(row.group))} group just inside it "
+            f"({_estimate_text(row.rename({'observed': 'prevalence'}), ', ')})"
+            for _, row in f.close_groups.iterrows()
+        )
+        + ".",
         captions,
     )
     body += (
         "<p>In each tenth of the crashes, ranked by the model's estimate, the mean estimate lies "
         "inside the 95% interval of the share observed "
-        f"(Figure {figure_ref('sev1_predicted_observed')}). "
+        f"(Figure {figure_ref('sev1_predicted_observed')})"
+        + "".join(
+            f", in the {_ordinal(int(row.group))} only just "
+            f"({_estimate_text(row.rename({'observed': 'prevalence'}), ', ')})"
+            for _, row in f.close_groups.iterrows()
+        )
+        + ". "
         f"Over all the years the model estimated {_fmt_pct(f.calc.mean_predicted)} fatal, "
         f"and {_fmt_pct(f.calc.prevalence)} were "
         f"({_range(f.calc.observed_low, f.calc.observed_high)}); its calibration slope is "
-        f"{_fmt_dec(f.slope, 2)}, where 1 means the estimates spread as widely as the outcomes."
+        f"{_fmt_dec(f.slope, 2)} (95% interval {_fmt_dec(f.calc.calibration_slope_low, 2)}–"
+        f"{_fmt_dec(f.calc.calibration_slope_high, 2)}), where 1 means the estimates spread as "
+        "widely as the outcomes."
         + (
             f" The mean estimate fell outside the observed interval in {_join(f.miss_years)}."
             if f.miss_years
@@ -1262,6 +1356,10 @@ def page_severity_models(captions: dict[str, str]) -> str:
             (
                 "sev_nearest_crashes",
                 "the recorded crashes nearest each worked example beside the model's mean",
+            ),
+            (
+                "sev_interval_coverage",
+                "how often the worked examples' intervals hold the model's own values",
             ),
             ("sev_sensitivity", "the contrasts when one choice is made otherwise"),
             ("sev_additivity", "heavy vehicles with and without a vulnerable road user"),
@@ -1427,14 +1525,17 @@ def technical_notes(captions: dict[str, str]) -> str:
         "<p>The file also codes the road surface and the lighting unreliably, and differently "
         'from one year to another (<a href="#coding-breaks">coding breaks</a>). Unlike the owner '
         "of a road, neither is clearly miscoded more often on fatal crashes or on the others. "
-        f"Of all the file's crashes in rain on interurban roads since {f.dry_from}, "
-        f"{_fmt_int(f.rain_since.fatal_coded_so)} of the {_fmt_int(f.rain_since.fatal)} fatal "
-        f"ones and {_fmt_int(f.rain_since.crashes_coded_so - f.rain_since.fatal_coded_so)} of the "
-        f"{_fmt_int(f.rain_since.crashes - f.rain_since.fatal)} others are coded as on a dry "
-        "surface; of all its crashes between 01:00 and 04:59, "
-        f"{_fmt_int(f.night_all.fatal_coded_so)} of the {_fmt_int(f.night_all.fatal)} fatal ones "
-        f"and {_fmt_int(f.night_all.crashes_coded_so - f.night_all.fatal_coded_so)} of the "
-        f"{_fmt_int(f.night_all.crashes - f.night_all.fatal)} others are coded as in daylight. "
+        f"Of the fitted crashes in rain on interurban roads since {f.dry_from}, "
+        f"{_fmt_int(f.rain_since.fitted_fatal_coded_so)} of the "
+        f"{_fmt_int(f.rain_since.fitted_fatal)} fatal ones and "
+        f"{_fmt_int(f.rain_since.fitted_coded_so - f.rain_since.fitted_fatal_coded_so)} of the "
+        f"{_fmt_int(f.rain_since.fitted - f.rain_since.fitted_fatal)} others are coded as on a dry "
+        "surface; of the fitted crashes between 01:00 and 04:59, "
+        f"{_fmt_int(f.night_all.fitted_fatal_coded_so)} of the "
+        f"{_fmt_int(f.night_all.fitted_fatal)} fatal ones and "
+        f"{_fmt_int(f.night_all.fitted_coded_so - f.night_all.fitted_fatal_coded_so)} of the "
+        f"{_fmt_int(f.night_all.fitted - f.night_all.fitted_fatal)} others are coded as in "
+        "daylight. "
         'Both differences are within chance (<a href="tables/sev_condition_coding.csv">coding by '
         "year</a>). The model "
         "therefore reads both fields. Refitted without them, its averaged ratio for a heavy "
@@ -1448,10 +1549,11 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"{f.largest_shift['conditions']:.2f}.</p>"
         "<p>A value the file gives as not specified is read as its field's reference level "
         "(daylight, fine weather or a dry surface), or as “other” for the crash type, and a "
-        "posted limit that cannot be right as none recorded. "
+        "posted limit that cannot be right as the generic limit. "
         f"{_fmt_int(f.unspecified.crashes)} of the {_fmt_int(f.fitted_all.crashes)} crashes have "
         "such a value, none of them fatal, too few to estimate a term of their own "
-        '(<a href="tables/sev_unspecified.csv">values not specified</a>).</p>'
+        '(<a href="tables/sev_unspecified.csv">values not specified</a>). The file counts heavy '
+        "vehicles without defining them: the model page reads them as trucks and buses.</p>"
         "<p>A more flexible method, gradient-boosted trees, ranked crashes "
         f"{f.trees_compared} ({_auc(f.trees.roc_auc)}) but gives no interval for an estimate and "
         f"cannot be read term by term, so the logistic model is the one published. The method "

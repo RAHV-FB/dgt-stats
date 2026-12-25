@@ -253,20 +253,40 @@ PEDESTRIAN_BY_ZONE = "pedestrian involved, by zone"
 PEDESTRIAN_LEVELS = {True: "pedestrian involved", False: "no pedestrian involved"}
 
 
-def _pedestrian_by_zone(crashes: pd.DataFrame) -> pd.DataFrame:
-    involved = crashes.involves_pedestrian.fillna(False).astype(bool)
-    split = crashes.D_SUBZONA.astype(str) + " / " + involved.map(PEDESTRIAN_LEVELS)
+# The most often fatal type of crash and the least often fatal lighting, within each zone too: most
+# head-on collisions are on interurban roads, where every type is more often fatal, and most crashes
+# under adequate street lighting on urban streets, where few are. On urban streets alone a head-on
+# collision is less often fatal than the other crashes, and a crash under adequate lighting more
+# often than one in clear daylight.
+HEAD_ON_BY_ZONE = "head-on collision, by zone"
+HEAD_ON_LEVELS = {True: "head-on collision", False: "other type of crash"}
+LIGHTING_BY_ZONE = "lighting, by zone"
+
+
+def _by_zone(crashes: pd.DataFrame, group: pd.Series, dimension: str) -> pd.DataFrame:
+    """The fatal share of each group of crashes (``group``, a name per crash) within each zone."""
     out = shares(
-        crashes.assign(pedestrian_by_zone=split),
+        crashes.assign(by_zone=crashes.D_SUBZONA.astype(str) + " / " + group.astype(str)),
         "fatal",
-        {PEDESTRIAN_BY_ZONE: "pedestrian_by_zone"},
+        {dimension: "by_zone"},
         _catalonia_label(crashes),
         "fatal",
         CAT_UNIT,
     )
-    zone, group = out.level.str.split(" / ", expand=True).T.to_numpy()
-    out["label"] = [f"{CATALAN_LABELS[z]}, {g}" for z, g in zip(zone, group)]
+    zone, name = out.level.str.split(" / ", expand=True).T.to_numpy()
+    out["label"] = [f"{CATALAN_LABELS[z]}, {g}" for z, g in zip(zone, name)]
     return out
+
+
+def _rankings_by_zone(crashes: pd.DataFrame) -> list[pd.DataFrame]:
+    walked = crashes.involves_pedestrian.fillna(False).astype(bool)
+    head_on = crashes.D_SUBTIPUS_ACCIDENT.map(CATALAN_LABELS).eq(HEAD_ON_LEVELS[True])
+    lighting = crashes.D_LLUMINOSITAT.map(CATALAN_LABELS).fillna(crashes.D_LLUMINOSITAT)
+    return [
+        _by_zone(crashes, walked.map(PEDESTRIAN_LEVELS), PEDESTRIAN_BY_ZONE),
+        _by_zone(crashes, head_on.map(HEAD_ON_LEVELS), HEAD_ON_BY_ZONE),
+        _by_zone(crashes, lighting, LIGHTING_BY_ZONE),
+    ]
 
 
 # Each posted limit on its own, beside the bands of the "speed limit" dimension. The bands pair
@@ -303,7 +323,7 @@ def catalonia_severity() -> pd.DataFrame:
         crashes, "fatal", CAT_UNIT_FLAGS, label, "fatal", CAT_UNIT, "unit type involved"
     )
     return pd.concat(
-        [out, roads, flags, _pedestrian_by_zone(crashes), _posted_limits(crashes, label)],
+        [out, roads, flags, *_rankings_by_zone(crashes), _posted_limits(crashes, label)],
         ignore_index=True,
     )
 

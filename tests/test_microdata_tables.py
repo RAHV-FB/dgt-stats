@@ -6,6 +6,7 @@ import pytest
 
 from dgt_stats.microdata import barcelona, catalonia
 from dgt_stats.microdata.ml import recording
+from dgt_stats.paths import PROJECT_ROOT
 
 needs_barcelona = pytest.mark.skipif(
     not barcelona.PROCESSED_ACCIDENTS.exists(),
@@ -402,6 +403,22 @@ def test_outcome_dependent_fields_stay_out_of_the_primary_feature_set() -> None:
     assert not flagged & primary
 
 
+@needs_catalonia
+def test_the_severity_note_gives_the_years_of_the_residual_codes() -> None:
+    crashes = catalonia.read()
+    streets = crashes[crashes.D_SUBZONA == "Zona urbana"]
+    vehicle = streets[streets.n_other_units > 0].groupby("year").size()
+    subtype = streets[streets.D_SUBTIPUS_ACCIDENT == "Altres"].groupby("year").size()
+    since = subtype.loc[2012:]
+    note = (PROJECT_ROOT / "docs/SEVERITY_MODEL.md").read_text(encoding="utf-8")
+    assert (
+        f"records another kind of vehicle in {vehicle[2020]} crashes in 2020 and in "
+        f"{vehicle[2021]}, {vehicle[2022]} and {vehicle[2023]} in 2021, 2022 and 2023, and the "
+        f'crash subtype "Altres" (other) in {subtype[2010]} and {subtype[2011]} in 2010 and 2011 '
+        f"and in {since.min()}-{since.max()} a year since." in " ".join(note.split())
+    )
+
+
 # ----------------------------------------------------------------------------- Catalan road type
 def test_road_type_years_are_those_that_code_motorways_and_dual_carriageways() -> None:
     # 2001 codes a fifth of its interurban crashes as motorways or dual carriageways, the other
@@ -748,7 +765,8 @@ def test_the_coding_counts_set_each_code_beside_what_contradicts_it(
     unlit = {"D_LLUMINOSITAT": "De nit, sense llum artificial"}
     changes = [
         named | rain | dry | {"fatal": 1},
-        rain | dry,  # its road has no named owner, so the model leaves it out
+        # Fatal too, on a road with no named owner, so the model leaves it out.
+        rain | dry | {"fatal": 1},
         named | rain | wet,
         rain | dry | {"D_SUBZONA": "Zona urbana"},  # an urban street
         # Coded in daylight at each hour around those that are dark all year, 01:00 to 04:59.
@@ -768,12 +786,12 @@ def test_the_coding_counts_set_each_code_beside_what_contradicts_it(
     table = sev.condition_coding().set_index(["check", "year"])
     assert len(table) == 6
     columns = ["crashes", "crashes_coded_so", "fatal", "fatal_coded_so", "fitted"]
-    columns.append("fitted_coded_so")
+    columns += ["fitted_coded_so", "fitted_fatal", "fitted_fatal_coded_so"]
     assert list(table.columns) == columns
-    assert table.loc[(sev.RAIN_CODED_DRY, 2010)].tolist() == [3, 2, 1, 1, 2, 1]
-    assert table.loc[(sev.RAIN_CODED_DRY, 2011)].tolist() == [1, 1, 0, 0, 1, 1]
-    assert table.loc[(sev.NIGHT_CODED_DAY, 2010)].tolist() == [4, 3, 0, 0, 4, 3]
-    assert table.loc[(sev.CITY_CODED_POOR, 2010)].tolist() == [2, 1, 0, 0, 2, 1]
+    assert table.loc[(sev.RAIN_CODED_DRY, 2010)].tolist() == [3, 2, 2, 2, 2, 1, 1, 1]
+    assert table.loc[(sev.RAIN_CODED_DRY, 2011)].tolist() == [1, 1, 0, 0, 1, 1, 0, 0]
+    assert table.loc[(sev.NIGHT_CODED_DAY, 2010)].tolist() == [4, 3, 0, 0, 4, 3, 0, 0]
+    assert table.loc[(sev.CITY_CODED_POOR, 2010)].tolist() == [2, 1, 0, 0, 2, 1, 0, 0]
 
 
 def test_a_value_not_specified_is_counted_beside_the_level_it_is_read_as() -> None:

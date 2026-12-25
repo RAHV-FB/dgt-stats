@@ -736,13 +736,15 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
         & (locations.road == "conventional")
     ].iloc[0]
     odds = coefficients[coefficients.outcome == "fatal"].set_index("level").odds_ratio
+    one = pd.read_csv(TABLES_DIR / "q3_one_vehicle_types.csv")
+    one = one[(one.outcome == "fatal") & (one.stratum == "all zones")].set_index("level")
     assert (
         "crash type and place went with a death within 30 days far more strongly than weather or "
-        "light. Other recorded circumstances held equal, a pedestrian struck had "
-        f"{odds['pedestrian struck']:.2f} times the odds, a head-on collision "
-        f"{odds['head-on collision']:.2f} times (both against a side or front-side collision) and a "
-        f"conventional interurban road {conventional.odds_ratio:.2f} times (against urban streets)."
-        in opening
+        "light. Other recorded circumstances held equal, a pedestrian struck by one vehicle had "
+        f"{one.odds_ratio['pedestrian struck']:.2f} times the odds, a head-on collision "
+        f"{odds['head-on collision']:.2f} times (both against a side or front-side collision of "
+        f"two) and a conventional interurban road {conventional.odds_ratio:.2f} times (against "
+        "urban streets)." in opening
     )
     junction = coefficients[
         (coefficients.outcome == "fatal") & (coefficients.level == "at a junction")
@@ -5376,8 +5378,14 @@ def test_the_street_counts_of_2025_are_those_the_regressions_read(built: Path) -
     after = road.loc[("Catalonia", 2025)]
     text = _visible((built / "data.html").read_text(encoding="utf-8"))
     assert (
-        f"again coded {int(after.street_coded_urban_street):,} of the "
-        f"{int(after.street_crashes):,} the regressions read as one" in text
+        f"again coded {int(after.street_coded_urban_street):,} of {int(after.street_crashes):,} so "
+        f"and the other {int(after.street_coded_other)} as 14" in text
+    )
+    # The regressions read those as coded: only the streets of 2024 are read another way.
+    assert after.recoded == 0 < after.street_coded_other
+    assert (
+        "the regressions read the crashes of 2024 as urban streets and those "
+        f"{int(after.street_coded_other)} as coded, on an “other road”" in text
     )
 
 
@@ -6611,31 +6619,49 @@ def test_how_much_too_narrow_an_interval_is_follows_its_width_ratio() -> None:
 def test_the_intervals_on_urban_streets_alone_are_said_to_rest_on_a_few_provinces(
     built: Path,
 ) -> None:
-    # Fitted on urban streets alone, a few provinces carry much of the weight in three of the four
-    # odds ratios the page gives. It says so once beside them, and the notes once under the table
-    # of the model variants, each with by how much the intervals are probably too narrow.
+    # Fitted on urban streets alone, a few provinces carry much of the weight in two of the five
+    # odds ratios the page gives, rain's and a wet surface's. It says so once beside them, and the
+    # notes once under the table of the model variants, each with by how much the intervals are
+    # probably too narrow. A run-off and a pedestrian struck are given with one vehicle, on enough
+    # provinces.
+    from dgt_stats import models
     from dgt_stats.site import severity
 
     text = _plain((built / "severity.html").read_text(encoding="utf-8"))
     notes = _plain((built / "data.html").read_text(encoding="utf-8"))
     strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
     street = strata[(strata.outcome == "fatal") & (strata.stratum == "street")].set_index("level")
-    named = ["run-off or overturn", "pedestrian struck", "wet"]
+    named = ["rain", "wet"]
     assert (street.loc[named, "effective_df"] < severity.FEW_EFFECTIVE_DF).all()
     assert street.loc["head-on collision", "effective_df"] >= severity.FEW_EFFECTIVE_DF
+    one = pd.read_csv(TABLES_DIR / "q3_one_vehicle_types.csv")
+    assert (one.effective_df >= severity.FEW_EFFECTIVE_DF).all()
     assert (1 - 1 / street.loc[named, "cr2_width_ratio"]).between(0.15, 0.25).all()
     sentence = (
-        "A few provinces carry much of the weight in the estimates fitted on urban streets alone "
-        "for a run-off, a pedestrian struck and, further down, a wet surface, so their intervals "
-        "are probably about a fifth too narrow."
+        "A few provinces carry much of the weight in the two estimates on urban streets, so their "
+        "intervals are probably about a fifth too narrow."
     )
     assert text.count(sentence) == 1
     variants = pd.read_csv(TABLES_DIR / "q3_adverse_conditions.csv")
     few = variants.effective_df < severity.FEW_EFFECTIVE_DF
     assert (few == (variants.variant == "street")).all()
     assert (1 - 1 / variants.cr2_width_ratio[few]).between(0.08, 0.36).all()
+    # Every variant has a row for each condition it does not leave out, rain on urban streets
+    # among them, the one whose interval includes 1.
+    for (_, key), rows in variants.groupby(["outcome", "variant"]):
+        drop = models.ADVERSE_VARIANTS[key]["drop"]
+        kept = [pair for pair in models.ADVERSE_LEVELS if pair[0] not in drop]
+        assert list(zip(rows.predictor, rows.level, strict=True)) == kept, key
+    rain = variants[(variants.outcome == "fatal") & (variants.level == "rain")]
+    rain = rain.set_index("variant")
+    assert list(rain.index[rain.or_high > 1]) == ["street"] and rain.or_low["street"] < 1
+    on_streets = rain.loc["street"]
     assert (
-        "A blank cell is a condition the variant does not contain. On urban streets alone a few "
+        f"includes 1 on urban streets ({on_streets.odds_ratio:.2f}, {on_streets.or_low:.2f}–"
+        f"{on_streets.or_high:.2f})" in text
+    )
+    assert (
+        "A variant that leaves a condition out has no row for it. On urban streets alone a few "
         "provinces carry much of the weight in each estimate, so those intervals are probably about "
         "a tenth to a third too narrow." in notes
     )
@@ -7200,13 +7226,45 @@ def test_a_run_off_and_a_pedestrian_struck_are_set_apart_by_a_test_of_the_differ
     # The odds ratios set against each other are those of the full model and the street fit.
     strata = pd.read_csv(TABLES_DIR / "q3_zone_strata.csv")
     on_streets = strata[(strata.outcome == "fatal") & (strata.stratum == "street")]
-    run_off = on_streets.set_index("level").loc["run-off or overturn"]
-    assert run_off.odds_ratio == pytest.approx(street.odds_ratio_level, rel=1e-5)
-    assert (
-        f"There a run-off has {run_off.odds_ratio:.2f} ({run_off.or_low:.2f}–"
-        f"{run_off.or_high:.2f}) times the odds"
-    ) in text
+    on_streets = on_streets.set_index("level").odds_ratio
+    assert on_streets["run-off or overturn"] == pytest.approx(street.odds_ratio_level, rel=1e-5)
     assert 'href="tables/q3_level_ratios.csv"' in (built / "severity.html").read_text("utf-8")
+
+
+def test_a_pedestrian_struck_and_a_run_off_are_read_with_their_one_vehicle(built: Path) -> None:
+    # The regressions hold the number of vehicles equal, and the type of crash almost settles it:
+    # a pedestrian struck by one vehicle on an urban street has more than twice the odds ratio of
+    # its own term, which sets it against collisions of as many vehicles. The page says how seldom
+    # the numbers match and gives both crash types with one vehicle against a collision of two.
+    text = _plain((built / "severity.html").read_text(encoding="utf-8"))
+    one = pd.read_csv(TABLES_DIR / "q3_one_vehicle_types.csv")
+    one = one[one.outcome == "fatal"].set_index(["stratum", "level"])
+    pedestrian, run_off = "pedestrian struck", "run-off or overturn"
+    everywhere = one.loc["all zones"]
+    assert (one.share_one_vehicle > 0.5).all() and (one.share_one_vehicle_against < 0.05).all()
+    assert (
+        f"{everywhere.share_one_vehicle[pedestrian]:.0%} of the crashes in which a pedestrian was "
+        f"struck and {everywhere.share_one_vehicle[run_off]:.0%} of the run-offs have one vehicle, "
+        f"against {everywhere.share_one_vehicle_against[pedestrian]:.1%} of the side or front-side "
+        "collisions."
+    ) in text
+    quoted = {
+        key: f"{row.odds_ratio:.2f} ({row.or_low:.2f}–{row.or_high:.2f})"
+        for key, row in one.iterrows()
+    }
+    assert (
+        "Against a side or front-side collision of two vehicles, a pedestrian struck by one has "
+        f"{quoted['all zones', pedestrian]} times the odds of a death and a run-off of one "
+        f"{quoted['all zones', run_off]}"
+    ) in text
+    assert (
+        "There, against a side or front-side collision of two vehicles, a run-off of one has "
+        f"{quoted['street', run_off]} times the odds of a death and a pedestrian struck by one "
+        f"{quoted['street', pedestrian]}."
+    ) in text
+    # On urban streets the crash types' own terms would give less than half of either.
+    assert (one.loc["street"].odds_ratio > 2 * one.loc["street"].odds_ratio_same_vehicles).all()
+    assert f"{one.loc['street'].odds_ratio_same_vehicles[pedestrian]:.2f} (" not in text
 
 
 def test_a_run_off_no_longer_above_a_pedestrian_on_streets_stops_the_build(
@@ -7482,7 +7540,20 @@ def test_the_holdout_scores_every_year_from_the_junction_break(built: Path) -> N
     profiles = pd.read_csv(TABLES_DIR / "q3_profiles.csv")
     assert set(profiles.year) == {last} == {int(models.PROFILE_YEAR)}
     assert f"illustrative crashes in {last}, with every" in notes
-    assert f"illustrative crash profiles in {last}." in notes
+    assert (
+        f"illustrative crash profiles in {last}, beside the share recorded in the crashes of "
+        f"{first}–{last} with the circumstances each names." in notes
+    )
+    # The profile whose fitted probability lies furthest from the recorded share is named.
+    fitted, recorded = profiles.death_within_30_days, profiles.recorded_death_within_30_days
+    furthest = profiles.loc[np.log(fitted / recorded).abs().idxmax()]
+    assert (
+        f"of the {furthest.crashes:,} crashes recorded with the circumstances of one profile"
+    ) in notes
+    assert (
+        f"{furthest.recorded_death_within_30_days:.1%} had a death, against "
+        f"{furthest.death_within_30_days:.1%} fitted."
+    ) in notes
 
 
 def test_the_notes_give_the_odds_ratios_fitted_on_each_period(built: Path) -> None:
