@@ -286,8 +286,8 @@ def test_the_data_file_names_every_move_between_road_types(table: pd.DataFrame) 
         b for b in payload["breaks"] if payload["regions"][b["region"]] == "Balearic Islands"
     )
     assert [payload["roads"][road] for road in islands["roads"]] == [
-        "Motorways",
         "Dual carriageways",
+        "Motorways",
     ]
 
 

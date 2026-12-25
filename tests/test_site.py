@@ -3852,7 +3852,13 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     # Every other region whose records move crashes between road groups is named with its moves.
     elsewhere = moves[~moves.community.eq("Catalonia")]
     listed = sorted(set(elsewhere.community))
-    assert listed == ["Basque Country", "Madrid", "Murcia", "Valencian Community"]
+    assert listed == [
+        "Balearic Islands",
+        "Basque Country",
+        "Madrid",
+        "Murcia",
+        "Valencian Community",
+    ]
     item = _coding_item(built, "The records of five other regions move crashes from one road group")
     sentence = item[: item.index("in towns go from 290 in 2021 to 132 in 2022.") + 45]
     starts = [sentence.index(f"in {regions.possessive(name)}, ") for name in listed]
@@ -4966,9 +4972,9 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
         "table_6_1_drivers": 0.0108,
     }
     assert (
-        f"All but {len(apart)} of the first group are exact, and those {len(apart)} are within a "
+        f"All but {len(apart)} of the first group are exact; those {len(apart)} are within a "
         "set tolerance: the driver census by age in 2023 and 2025 (at most 0.8% apart in a band, "
-        "with equal totals), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and "
+        "totals equal), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and "
         "2024 (0.04%)." in checks
     )
     # Every code is in DGT's dictionary but the one the study admits as undocumented, which the

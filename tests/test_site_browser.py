@@ -425,7 +425,7 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
         explorer.select_option('[name="from"]', chosen)
         explorer.select_option('[name="to"]', chosen)
         line = (
-            "The Balearic Islands' records move crashes between motorways and dual carriageways "
+            "The Balearic Islands' records move crashes between dual carriageways and motorways "
             f"in 2022, and record none on dual carriageways in 2022–{last} ("
         )
         assert (line in caveats()) is noted, caveats()
@@ -768,7 +768,11 @@ def test_the_crash_explorer_says_when_no_crash_is_counted_and_which_coding_empti
     _show(explorer, data, region="Catalonia", type="Animal struck")
     assert NOTHING_COUNTED not in _explorer_result(explorer)
     # And their urban streets of the year in which they code none.
-    (none_move,) = [move for move in data["breaks"] if move["none"]]
+    (none_move,) = [
+        move
+        for move in data["breaks"]
+        if move["none"] and data["regions"][move["region"]] == "Catalonia"
+    ]
     none_year = none_move["year"]
     _show(
         explorer,
@@ -1261,7 +1265,9 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
     assert explorer.input_value("#ce-outcome") == "user"
     explorer.keyboard.press("Tab")
     assert explorer.evaluate("document.activeElement.id") == "ce-user"
-    explorer.locator("[data-status]", has_text="deaths within 30 days").wait_for(state="attached")
+    # The keys chosen above can leave a single death, which the headline counts in the singular.
+    counted = re.compile(r"\d deaths? within 30 days")
+    explorer.locator("[data-status]", has_text=counted).wait_for(state="attached")
     assert explorer.get_attribute("[data-status]", "aria-live") == "polite"
     for control in explorer.query_selector_all(".tool select"):
         label = explorer.evaluate(

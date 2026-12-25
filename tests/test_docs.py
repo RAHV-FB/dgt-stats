@@ -2633,7 +2633,7 @@ def test_the_sources_give_the_moves_between_road_groups() -> None:
         "from 2022, {} of them on the MA-20, which they code as a motorway from then on.",
         *(balearic.before, on_road),
     )
-    explored = _table("crash_explorer")
+    explored = _table(crash_cells.NAME)
     dual = explored[
         explored.community.eq("Balearic Islands")
         & explored.road_type.eq(crash_cells.ROAD_TYPES["dual_carriageway"])
@@ -2829,8 +2829,8 @@ def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
         *_over(other, 2022, 2025),
     )
     struck = _types(basque, 7)
-    jumps = _rows("dgt_audit_code_jumps", name="Bilbao", field="TIPO_ACCIDENTE", year=2017)
-    (bilbao,) = jumps[jumps.code.astype(str) == "7"].itertuples()
+    jumps = _rows("dgt_audit_code_jumps", field="TIPO_ACCIDENTE", year=2017)
+    (bilbao,) = jumps[jumps.name.eq("Bilbao") & jumps.code.astype(str).eq("7")].itertuples()
     assert bilbao.with_code == 0
     says(
         "They give code 7 (pedestrian struck) to {} crashes in 2021, {}% of theirs, against {}-{}% "
