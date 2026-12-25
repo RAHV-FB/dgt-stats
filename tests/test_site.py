@@ -2352,7 +2352,11 @@ def test_factors_page_states_what_each_speed_ratio_and_factor_trend_can_bear(
         index="year", columns="zone", values="all_crashes"
     )
     step = crashes.loc[2015, "urban"] / crashes.loc[2014, "urban"] - 1
-    assert f"in 2015, when recorded urban injury crashes rose {step * 100:.0f}%" in plain
+    # The national rise that year was smaller, so the sentence names the report's scope.
+    assert (
+        "in 2015, when, outside Catalonia and the Basque Country, recorded urban injury crashes "
+        f"rose {step * 100:.0f}%"
+    ) in plain
     # That year the urban share of each of the four factors the page follows fell, each by less
     # than the rule's 20%; the report's fifth factor, drugs, is not followed (its urban share rose).
     assert "the urban shares of all four factors the page follows fell" in plain

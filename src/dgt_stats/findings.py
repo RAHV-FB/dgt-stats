@@ -596,7 +596,8 @@ def _factors() -> list[str]:
             f"from {_fmt_pct(f.speed_all.share_first)} in {f.speed_all.first_year} to "
             f"{_fmt_pct(f.speed_all.share_last)} in {f.speed_all.last_year}, partly because the "
             "mix of recorded crashes moved towards urban streets, where speed is rarely recorded, "
-            f"mostly in {f.step_to}, when recorded urban crashes rose {_fmt_pct(f.urban_step, 0)}. "
+            f"mostly in {f.step_to}, when the speed report's urban crashes rose "
+            f"{_fmt_pct(f.urban_step, 0)}. "
             "A change in recording practice is not excluded, so the series is not read as a "
             "change in behaviour.",
         ),

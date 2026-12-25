@@ -129,8 +129,8 @@ Crashes recorded with inappropriate speed are deadlier.
 - **Weak.** On interurban roads the share of crashes with inappropriate speed recorded was flat to
   2020 (18.6% in 2014, 18.5% in 2020) and fell to 14.4% in 2022. On all roads it fell from 10.0% in
   2014 to 6.9% in 2023, partly because the mix of recorded crashes moved towards urban streets,
-  where speed is rarely recorded, mostly in 2015, when recorded urban crashes rose 16%. A change in
-  recording practice is not excluded, so the series is not read as a change in behaviour.
+  where speed is rarely recorded, mostly in 2015, when the speed report's urban crashes rose 16%. A
+  change in recording practice is not excluded, so the series is not read as a change in behaviour.
 
 Main limit: the factor is a police judgement, recorded more or less often by year and severity, so
 the association is open to recording bias: if speed made no difference, recording it 1.2 to 1.8
