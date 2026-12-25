@@ -180,7 +180,7 @@ More often pedestrians, motorcyclists and people aged 75 and over than others in
 
 - **Strong.** Of 15,848 people with a recorded outcome, 1.6% were seriously injured or killed;
   pedestrians (6.5%) and motorcyclists (3.3%) far more often than car drivers (3 of 4,671, 0.06%).
-- **Moderate.** People aged 75 and over had the highest share by age (5.3%, 3.8–7.5%).
+- **Strong.** People aged 75 and over had the highest share by age (5.3%, 3.8–7.5%).
 
 Main limit: one year of the crashes the city police attended, as shares, not rates per trip or km.
 
@@ -188,7 +188,7 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
-- **Strong.** All 1,159 checks against totals and codes DGT publishes (2014–2025) pass, 36 to within
+- **Strong.** All 1,174 checks against totals and codes DGT publishes (2014–2025) pass, 50 to within
   1.1% and the rest exactly, and so do all 642 (1993–2025) that its yearbook series adds up (but for
   some cyclists from 2024) and its kilometre releases repeat one another. In Barcelona in 2025 DGT's
   records hold 6,827 crashes with a victim and the city police's 6,851, but 619 and 689 in July.
