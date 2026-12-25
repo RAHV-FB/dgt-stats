@@ -1379,14 +1379,14 @@ def test_the_documents_give_the_vehicle_counts_that_hold_the_pedestrians_struck(
     others = table.drop(counted.index)
     lowest = others.loc[others.share.idxmin()]
     says(
-        f"the next lowest share is {{}}%, {lowest.province_name} province's in {{}}.",
+        f"the next lowest share is {{}}%, {lowest.province_name} province's in {{}},",
         lowest.share,
         lowest.year,
     )
     there = others.province_name == lowest.province_name
     rest = others[~there]
     says(
-        "It is {}-{}% there in every year, against {}% in the other provinces together",
+        "where it is {}-{}% in every year, against {}% in the other provinces together",
         *(others.share[there].min(), others.share[there].max()),
         _percent(rest.pedestrian_one_vehicle.sum(), rest.pedestrian_crashes.sum()),
     )

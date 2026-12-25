@@ -429,7 +429,7 @@ def test_the_severity_sections_word_ratios_as_associations() -> None:
     for condition in (("lighting", "daylight"), ("weather", "clear")):
         assert bool(odds.loc[condition].is_reference), condition
     assert (
-        f"Unlit darkness has {dark.odds_ratio:.1f} times daylight's odds "
+        f"Unlit darkness has {dark.odds_ratio:.1f} times daylight's "
         f"({dark.or_low:.1f}–{dark.or_high:.1f}) and rain {rain.odds_ratio:.1f} times clear "
         f"weather's ({rain.or_low:.1f}–{rain.or_high:.1f})."
     ) in section

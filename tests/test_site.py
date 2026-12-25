@@ -739,11 +739,11 @@ def test_severity_page_leads_with_the_adverse_finding(built: Path) -> None:
     one = pd.read_csv(TABLES_DIR / "q3_one_vehicle_types.csv")
     one = one[(one.outcome == "fatal") & (one.stratum == "all zones")].set_index("level")
     assert (
-        "crash type and place went with a death within 30 days far more strongly than weather or "
+        "crash type and place went with a death within 30 days far more than weather or "
         "light. Other recorded circumstances held equal, a pedestrian struck by one vehicle had "
         f"{one.odds_ratio['pedestrian struck']:.2f} times the odds, a head-on collision "
-        f"{odds['head-on collision']:.2f} times (both against a side or front-side collision of "
-        f"two) and a conventional interurban road {conventional.odds_ratio:.2f} times (against "
+        f"{odds['head-on collision']:.2f} (both against a side or front-side collision of "
+        f"two) and a conventional interurban road {conventional.odds_ratio:.2f} (against "
         "urban streets)." in opening
     )
     junction = coefficients[
@@ -6440,6 +6440,57 @@ BROKEN_INTERVALS = {
         ),
         "the locations whose two readings lie apart do so with intervals that allow for a few",
     ),
+    "rain on interurban roads no longer clear of 1": (
+        "q3_adverse_conditions",
+        _change_rows({"outcome": "fatal", "variant": "interurban", "level": "rain"}, or_high=1.01),
+        "the interval for rain lies below 1 in every variant that has it but the one fitted on",
+    ),
+    "rain on urban streets clear of 1": (
+        "q3_adverse_conditions",
+        _change_rows({"outcome": "fatal", "variant": "street", "level": "rain"}, or_high=0.99),
+        "the interval for rain lies below 1 in every variant that has it but the one fitted on",
+    ),
+    "a pedestrian struck by one vehicle on urban streets no longer clear of 1": (
+        "q3_one_vehicle_types",
+        _change_rows(
+            {"outcome": "fatal", "stratum": "street", "level": "pedestrian struck"}, or_low=0.99
+        ),
+        "with one vehicle each of the two goes with a death more strongly than a side or",
+    ),
+    "most run-offs have two vehicles": (
+        "q3_one_vehicle_types",
+        _change_rows(
+            {"outcome": "fatal", "stratum": "street", "level": "run-off or overturn"},
+            share_one_vehicle=0.4,
+        ),
+        "most crashes in which a pedestrian was struck and most run-offs have one vehicle",
+    ),
+    "a few provinces carry an odds ratio with one vehicle": (
+        "q3_one_vehicle_types",
+        _change_rows(
+            {"outcome": "fatal", "stratum": "street", "level": "run-off or overturn"},
+            effective_df=11.0,
+        ),
+        "of the odds ratios the page gives for urban streets alone, a few provinces carry much of",
+    ),
+    "the odds ratios with one vehicle come from another fit": (
+        "q3_one_vehicle_types",
+        _change_rows(
+            {"outcome": "fatal", "stratum": "all zones", "level": "pedestrian struck"},
+            odds_ratio_same_vehicles=6.0,
+        ),
+        "with one vehicle the two crash types' odds ratios rest on the terms of the same fits",
+    ),
+    "the profiles are fitted as recorded": (
+        "q3_profiles",
+        lambda t: t.assign(recorded_death_within_30_days=t.death_within_30_days),
+        "the fitted share with a death of one crash profile lies far from the recorded one",
+    ),
+    "a street of the year after is coded neither as a street nor as other": (
+        "q3_road_coding",
+        _change_rows({"region": "Catalonia", "year": 2025}, street_coded_other=82),
+        "again and the rest as other, which the regressions leave so",
+    ),
     "a few provinces make an interval wide enough to hold 1": (
         "q3_location_contrasts",
         _change_rows(
@@ -7487,20 +7538,17 @@ def test_the_severity_notes_say_which_records_and_circumstances_the_regressions_
         f"the {left_out.placeholder_records.sum()} records of 2025 whose circumstances are "
         "placeholders. Levels with fewer than" in notes
     )
-    # The pedestrian profile names no number of vehicles, so it stays at the reference of two. The
-    # caption says so, and gives no share of pedestrian crashes, which no table holds.
+    # The pedestrian profile names its one vehicle, as most such crashes have: left out, the profile
+    # would stand at the reference of two, and beside the recorded share of other crashes.
     struck = [
         profile
         for profile in models.PROFILES.values()
         if profile.get("crash_type") == "pedestrian struck"
     ]
-    assert len(struck) == 1 and "vehicles" not in struck[0]
-    levels = pd.read_csv(TABLES_DIR / "q3_model_coefficients.csv")
-    levels = levels[levels.is_reference & (levels.predictor == "vehicles")]
-    assert set(levels.level) == {"2 vehicles"}
+    assert [profile["vehicles"] for profile in struck] == ["1 vehicle"]
     assert (
-        "Circumstances not named are at their reference level, including two vehicles, for the "
-        "pedestrian profile too." in notes
+        "In the fitted probabilities every other circumstance is at its reference level; the "
+        "recorded crashes have any." in notes
     )
 
 

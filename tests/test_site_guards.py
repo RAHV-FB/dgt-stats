@@ -1874,6 +1874,19 @@ def _catalan(dimension: str, label: str, column: str, value: float) -> TableChan
 
 
 CATALONIA: list[Case] = [
+    # The province with the next lowest share of pedestrian crashes with one vehicle: every year low.
+    (
+        data._coding_breaks,
+        [
+            set_rows(
+                "dgt_audit_detectors",
+                {"province_name": "Sevilla", "year": 2016},
+                "pedestrian_one_vehicle",
+                lambda rows: rows.pedestrian_crashes,
+            )
+        ],
+        "the province with the next lowest share has fewer such crashes with one vehicle in every",
+    ),
     # The fatal share by zone, vehicle, light and junction.
     (
         regional._catalonia_facts,
@@ -1894,6 +1907,12 @@ CATALONIA: list[Case] = [
         regional._catalonia_facts,
         [_catalan("lighting", "night, no street lighting", "share", 0.1)],
         "unlit night crashes are the most often fatal",
+    ),
+    # Most head-on collisions are on interurban roads, whose zone the crash type's share follows.
+    (
+        regional._catalonia_facts,
+        [_catalan("head-on collision, by zone", "interurban road, head-on collision", "n", 1_500)],
+        "most head-on collisions are on interurban roads, and on urban streets a test finds them",
     ),
     # The lighting's two street classes trade Barcelona city's streets from one year on, and
     # without them the order holds.

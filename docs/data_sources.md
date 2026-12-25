@@ -614,7 +614,7 @@ year and province by province.
   on every province and year, fewer than half of those crashes with one vehicle, finds those four
   province-years and no other (`features.pedestrians_among_vehicles`;
   `reports/tables/dgt_audit_detectors.csv`); the next lowest share is 70%, Sevilla province's in
-  2024. It is 70-80% there in every year, against 95% in the other provinces together. The files do
+  2024, where it is 70-80% in every year, against 95% in the other provinces together. The files do
   not say what the further units are, and the association analysis reads those counts as recorded,
   so some of Sevilla's pedestrians may stand among its vehicles too. DGT's yearly table 2.3 holds
   the same units among those of unknown type ("Se desconoce": 719 in 2020, 3,794 in 2021 and 1,221

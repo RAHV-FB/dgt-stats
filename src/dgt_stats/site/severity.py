@@ -1665,17 +1665,17 @@ def page_severity(captions: dict[str, str]) -> str:
     notes = f'<a href="data.html#{NOTES}">technical notes</a>'
 
     body = summary(
-        f"In Spain's injury crashes of {f.first_year}–{f.last_year}, crash type and place went "
-        "with a death within 30 days far more strongly than weather or light. Other recorded "
+        f"In Spain's {f.first_year}–{f.last_year} injury crashes, crash type and place went "
+        "with a death within 30 days far more than weather or light. Other recorded "
         "circumstances held equal, a pedestrian struck by one vehicle had "
         f"{float(f.pedestrian_one.odds_ratio):.2f} times the odds, a head-on collision "
-        f"{float(head_on.odds_ratio):.2f} times (both against a {f.reference_crash} of two) and a "
+        f"{float(head_on.odds_ratio):.2f} (both against a {f.reference_crash} of two) and a "
         "conventional interurban road "
-        f"{float(f.conventional.odds_ratio):.2f} times (against urban streets). Junctions "
+        f"{float(f.conventional.odds_ratio):.2f} (against urban streets). Junctions "
         f"({float(junction.odds_ratio):.2f}, {_interval(junction)}) and wet roads "
         f"({float(f.wet_full_row.odds_ratio):.2f}, {_interval(f.wet_full_row)}) had lower odds, "
         "which says nothing about how often crashes happen. "
-        '<a href="catalonia.html">Catalonia</a> (deaths within 24 hours) and '
+        '<a href="catalonia.html">Catalonia</a> (within 24 hours) and '
         '<a href="barcelona.html">Barcelona</a> cover different sets of crashes.'
     )
     body += (
@@ -1817,8 +1817,9 @@ def page_severity(captions: dict[str, str]) -> str:
         f"{_ci_of(f.wet_full_row)} times the odds of a death and rain {_ci_of(f.rain_full_row)} "
         f"({forest}). The wet-surface interval lies below 1 in every model variant, including "
         f"interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'wet')])}) and urban streets "
-        f"({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted separately. The interval for rain "
-        f"does so on interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'rain')])}) and "
+        f"({_ci_inline(f.adverse.loc[('street', 'wet')])}) fitted separately.</p>"
+        "<p>The interval for rain lies below 1 "
+        f"on interurban roads ({_ci_inline(f.adverse.loc[('interurban', 'rain')])}) and "
         f"includes 1 on urban streets ({_ci_inline(f.adverse.loc[('street', 'rain')])}). A few "
         "provinces carry much of the weight in the two estimates on urban streets, so their "
         f"intervals are probably {_too_narrow(f.few_on_streets.cr2_width_ratio)} too narrow. "
@@ -2089,7 +2090,7 @@ def technical_notes(captions: dict[str, str]) -> str:
         f"({str(lowest.profile).lower()}) to {_fmt_pct(float(highest[death]))} "
         f"({str(highest.profile).lower()}). The profiles show the size of the odds ratios, not "
         "a forecast for any one crash. A regression gives a circumstance one odds ratio whatever "
-        "the others are, so its probability for a combination can lie far from the recorded "
+        "the others are, so what it fits for a combination can lie far from the recorded "
         f"share: of the {_fmt_int(int(furthest.crashes))} crashes recorded with the circumstances "
         f"of one profile ({str(furthest.profile).lower()}), "
         f"{_fmt_pct(float(furthest[f'recorded_{death}']))} had a death, against "

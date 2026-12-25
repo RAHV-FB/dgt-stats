@@ -3,10 +3,10 @@
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
 Spain (2016–2025, from DGT, Spain's traffic authority), Catalonia (2010–2023) and Barcelona (2025),
 and kilometres by driver age. Every result is descriptive or an association in recorded data, not a
-causal effect. The evidence and checks are on the [site]({SITE_URL}/). Strength: **Strong** is
-counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
-central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
-data cannot tell. Unnamed bracketed ranges are 95% intervals.
+causal effect. The evidence and checks are on the [site](https://rahv-fb.github.io/dgt-stats/).
+Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
+**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
+suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
@@ -144,11 +144,10 @@ The kind of crash and where it happens, much more than the weather or the light.
 
 - **Moderate.** In 2016–2025, against a side or front-side collision of two vehicles, a pedestrian
   struck by one has 5.3 times the odds of a death (4.8–5.9) and a head-on collision 5.8 (5.3–6.3),
-  averages weighted towards interurban roads, which have 70% of the crashes with a death; on urban
-  streets alone a head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an
-  urban street's odds (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the
-  predictors. Unlit darkness has 1.5 times daylight's odds (1.3–1.7) and rain 0.8 times clear
-  weather's (0.7–0.9).
+  averages weighted towards interurban roads (70% of the crashes with a death); on urban streets
+  alone a head-on one 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's
+  odds (4.1–6.1), and 4.7 to 5.4 in the other fits without the outcome in the predictors. Unlit
+  darkness has 1.5 times daylight's (1.3–1.7) and rain 0.8 times clear weather's (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
