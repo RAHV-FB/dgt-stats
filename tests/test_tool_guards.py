@@ -260,6 +260,7 @@ def _involved(scope: str, band: str, column: str, value: object) -> TableChange:
 
 
 _EACH_YEAR = "men are involved more often than women per licence holder in each of the pooled years"
+_NARROWER = "the lowest and the highest year's ratios of men's involvement per licence holder to"
 _FAR_MORE = "men are killed far more often than women per car-licence holder: both intervals"
 PER_LICENCE: list[Case] = [
     (drivers._facts, [_sex_ratio("18+", "low", 1.9)], _FAR_MORE),
@@ -269,6 +270,8 @@ PER_LICENCE: list[Case] = [
     (drivers._facts, [_involved("car", "18+", "ratio_highest_year", 1.43)], _EACH_YEAR),
     (drivers._facts, [_involved("car", "18+", "age_adjusted_highest_year", 1.47)], _EACH_YEAR),
     (drivers._facts, [_involved("car", "18+", "homogeneity_p", 0.2)], _EACH_YEAR),
+    (drivers._facts, [_involved("car", "18+", "dispersion", 1.0)], _NARROWER),
+    (drivers._facts, [_involved("car", "18+", "age_adjusted_dispersion", 1.0)], _NARROWER),
     (
         drivers._facts,
         [_involved("motor", "18+", "ratio_lowest_year", 1.45)],

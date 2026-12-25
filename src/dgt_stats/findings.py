@@ -808,7 +808,7 @@ def _barcelona() -> list[str]:
             f"{_fmt_pct(b.car_driver.share, 2)}).",
         ),
         _claim(
-            "Moderate",
+            "Strong",
             f"People aged 75 and over had the highest share by age ({_fmt_pct(b.oldest.share)}, "
             f"{regional._interval(b.oldest.ci_low, b.oldest.ci_high)}).",
         ),

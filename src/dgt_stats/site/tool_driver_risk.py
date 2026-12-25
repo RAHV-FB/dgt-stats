@@ -30,9 +30,10 @@ import math
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import edm2018
+from dgt_stats import driver_risk, edm2018
 from dgt_stats.exposure_risk import national, ranges
 from dgt_stats.site.components import DOWNLOADS_MARKER, esc, read_table
+from dgt_stats.site.drivers import WORDS
 from dgt_stats.site.numbers import (
     ABOVE,
     BELOW,
@@ -60,6 +61,9 @@ REFERENCE = "45-64"
 # How closely the tool's intervals of deaths once involved must match the linked table's: they
 # differ only by the normal quantile, exact here and 1.96 there, a few parts in a million.
 PAIR_TOLERANCE = 1e-4
+# The level of the test of one ratio of men to women for every pooled year, below which the years'
+# own ratios stand in place of the interval.
+YEARS_APART_LEVEL = 0.05
 PROFILE_GROUPS = ("18-29", "30-44", "45-64", "65+")
 ADULT_LABEL = "18 and over"
 # The age groups whose ratio of men to women per km the tool's text reads, and so the ones its
@@ -398,6 +402,19 @@ def _pairs(groups: dict[str, dict]) -> dict[str, list[float]]:
     return out
 
 
+def _years_apart(row: pd.Series, of: str, test: str) -> str:
+    """The lowest and the highest of the pooled years' own ratios of men to women (a row of
+    ``drivers_sex_ratios``), as the tool prints them in place of the 95% interval where the years
+    differ by more than chance in the counts; empty where they do not, or were not compared. The
+    drivers page follows the same rule."""
+    if not float(row[test]) < YEARS_APART_LEVEL:
+        return ""
+    return (
+        f"{float(row[f'{of}_lowest_year']):.2f} to {float(row[f'{of}_highest_year']):.2f} in the "
+        f"{WORDS[len(driver_risk.SEX_POOL_YEARS)]} years"
+    )
+
+
 def _sex_measures() -> dict[str, object]:
     rates = read_table("drivers_sex_rates")
     rates = rates[rates.scope == "car"]
@@ -434,11 +451,16 @@ def _sex_measures() -> dict[str, object]:
                 ],
                 "ratio": [float(ratio.ratio), float(ratio.low), float(ratio.high)],
             }
+            apart = _years_apart(ratio, "ratio", "homogeneity_p")
+            if apart:
+                by_band[band]["years_apart"] = apart
         adult = ratios.loc[(national.ADULT, column)]
         by_band[national.ADULT]["equal_age"] = _equal_age(
             f"{float(adult.ratio):.2f}",
             f"{float(adult.ratio_age_adjusted):.2f}",
-            f"95% interval {float(adult.age_adjusted_low):.2f}–{float(adult.age_adjusted_high):.2f}",
+            _years_apart(adult, "age_adjusted", "age_adjusted_homogeneity_p")
+            or f"95% interval {float(adult.age_adjusted_low):.2f}–"
+            f"{float(adult.age_adjusted_high):.2f}",
         )
         observed[key] = by_band
     by_age = read_table("risk_sex_per_km_by_age")
@@ -675,7 +697,9 @@ def page_driver_risk(captions: dict[str, str]) -> str:
         "of men to women at 18 and over is given crude and at equal age, which compares them "
         "within each age group.</p>"
         "<p>Rates per licence holder and per driver involved are observed counts, with 95% "
-        "intervals that allow for chance in the counts only, not for differences between years; "
+        "intervals that allow for chance in the counts only, not for differences between years. "
+        "Where the ratio of men to women differs between the pooled years by more than that "
+        "chance, the lowest and the highest year stand in place of its interval; the group "
         "65 and over includes 65–74 and 75 and over, and the intervals of its comparisons with them "
         "allow for the drivers counted in both. The drivers counted per licence holder include "
         "those with a foreign licence or none, who are not among the licence holders.</p>"

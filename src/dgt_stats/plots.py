@@ -987,7 +987,8 @@ def dot_interval(
         if i is None:
             tick.set_fontweight(HEADING_WEIGHT)
             tick.set_color(TEXT_PRIMARY)
-    axis.tick_params(axis="y", length=0)
+    # A dot at the axis's left end (a share of 0%) reaches past it: the labels stand clear of it.
+    axis.tick_params(axis="y", length=0, pad=6)
     axis.spines["left"].set_visible(False)
     axis.grid(True, axis="x")
     axis.grid(False, axis="y")
@@ -1939,7 +1940,14 @@ def month_lines(
             **look,
             **(styles or {}).get(str(name), {}),
         }
-        axis.plot(group["month"], group[value], label=str(name), **look)
+        # The series the chart is about lies over the others, so that none covers its markers.
+        axis.plot(
+            group["month"],
+            group[value],
+            label=str(name),
+            zorder=2.1 if name == focal else 2,
+            **look,
+        )
         last = group.iloc[-1]
         entries.append((last["month"], last[value], str(name), look["color"]))
     if reference is not None:

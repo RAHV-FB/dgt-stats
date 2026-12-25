@@ -1226,5 +1226,5 @@ def _severity_model_figures(figures_dir: Path, captions: dict[str, str]) -> None
         "is the share of a group's crashes that were fatal (someone died within 24 hours), with "
         "its 95% interval, against the group's average prediction",
         microdata_charts.CAT_SOURCE,
-        int(model.n.sum()),
+        f"{int(model.n.sum()):,} crashes",
     )

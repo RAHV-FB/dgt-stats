@@ -382,9 +382,11 @@ and other machinery, and vehicles DGT leaves unclassified; men are compared with
 and at equal age (Mantel-Haenszel over age bands). The intervals of those ratios allow for chance in
 the counts only. For car drivers aged 18 and over, the ratio of involvement per licence holder
 differs between the pooled years by more than that, crude and at equal age, so it is given with the
-lowest and the highest year's. Per kilometre, the survey's kilometres are split by sex, and the
-range for men against women varies only the regional profile. Deaths once involved by age are also
-compared between drivers of the same sex.
+lowest and the highest year's. That range describes the three years and is narrower than a 95%
+interval: one widened by their scatter, by the rule of the vehicles' ratios over several years
+below, runs from 1.36 to 1.52, and from 1.42 to 1.55 at equal age. Per kilometre, the survey's
+kilometres are split by sex, and the range for men against women varies only the regional profile.
+Deaths once involved by age are also compared between drivers of the same sex.
 
 **Vehicles** ([Vehicles](https://rahv-fb.github.io/dgt-stats/vehicles.html), `vehicles.py`). A 2022
 cross-section. Vehicles involved in injury and fatal crashes, and occupants killed, are divided by

@@ -494,6 +494,11 @@ def test_the_answers_on_who_and_which_name_a_higher_share_not_a_majority() -> No
         in section
     )
     assert "Pedestrians, motorcyclists and the oldest" not in section
+    # The share by age is counted in the same records as the claim above it, and its interval lies
+    # above every younger band's: Strong by the document's own scale, with no alternative to state.
+    bands = people.loc["age band"].drop("not recorded")
+    assert bands.ci_low["75+"] > bands.ci_high.drop("75+").max()
+    assert "- **Strong.** People aged 75 and over had the highest share by age (" in section
 
 
 def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_counts() -> None:

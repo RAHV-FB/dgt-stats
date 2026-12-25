@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from dgt_stats import agebands, io_exposure, io_tables, rates
+from dgt_stats import agebands, io_exposure, io_tables, rates, risk_trends
 from dgt_stats.paths import TABLE_YEARS
 
 # The car rows of DGT's driver tables. Both publication spellings appear across the years.
@@ -280,6 +280,18 @@ def _across_years(ratios: list[tuple[float, float, float]]) -> tuple[float, floa
     q = float(np.sum(weights * (logs - np.average(logs, weights=weights)) ** 2))
     df = len(ratios) - 1
     return float(points.min()), float(points.max()), q / df, float(stats.chi2.sf(q, df))
+
+
+def widened_interval(
+    ratio: float, high: float, dispersion: float, df: float
+) -> tuple[float, float]:
+    """The 95 % interval of a pooled ratio that also allows for the scatter of its years, by the
+    rule of the vehicle and speed ratios: the standard error of its logarithm, from the upper end
+    ``high`` of the interval for chance in the counts, times the square root of ``dispersion``
+    (floored at 1), with Student's t on the dispersion's ``df`` degrees of freedom."""
+    se = np.log(high / ratio) / risk_trends.NORMAL_QUANTILE * np.sqrt(max(1.0, dispersion))
+    reach = risk_trends.t_quantile(df) * se
+    return float(ratio * np.exp(-reach)), float(ratio * np.exp(reach))
 
 
 def sex_ratios(years: tuple[int, ...] = SEX_POOL_YEARS) -> pd.DataFrame:
