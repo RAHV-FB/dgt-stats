@@ -30,7 +30,8 @@ from the traffic-count plans of each network. Each edition repeats every year an
 earlier ones (``ROAD_TRAFFIC_REVISIONS``), and its latest year is partly estimated: in the 2025
 edition the regional and provincial networks keep their 2024 lengths, the latest published, and
 the traffic of the administrations that sent no counts (regions, provincial councils and island
-councils) is estimated from the others' growth or counts. It leaves out interurban roads run by
+councils) is estimated from the others' growth or counts. The editions before it did the same for
+their own last year (``ROAD_TRAFFIC_ESTIMATED_YEARS``), and those totals are repeated. It leaves out interurban roads run by
 municipalities and other bodies, which the Ministry estimates may carry 10% of all traffic, and it
 is not comparable across 2007–2008, when the road inventory was redone. It is used by
 ``risk_trends`` (interurban deaths per measured kilometre, the long-run page's check of road fuel as
@@ -251,6 +252,12 @@ ROAD_TRAFFIC_SUM_TOLERANCE = 5
 # replaced edition is not kept, so each new edition is compared with the current one before that
 # one is retired, and recorded here; the long-run notes read the entry of the current edition.
 ROAD_TRAFFIC_REVISIONS = {2025: (2023, (2021,))}
+# The years whose kilometres were partly estimated in the edition that first gave them, read in the
+# notes of the editions of 2022 to 2025 (tables 1.2.14 and 1.2.15; docs/data_sources.md): regional
+# and provincial lengths of the year before, and traffic estimated for the administrations that
+# sent no counts. No later edition the study has compared replaces those estimates, as the totals
+# of these years are the same in every edition from their own on.
+ROAD_TRAFFIC_ESTIMATED_YEARS = (2022, 2023, 2024, 2025)
 _ROW = re.compile(r"^(\d{4})(?: \(3\))?$")
 
 

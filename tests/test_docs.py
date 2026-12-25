@@ -966,6 +966,13 @@ def test_the_methods_give_the_windows_of_the_points_licence() -> None:
     says(f"a level change at {licence.date:%B %Y} and a slope change")
     says(f"fitted to {licence.pre_start:%B %Y} to {licence.post_end:%B %Y} with")
     says(f"fitted under {WORDS[len(policy.PRETREND_FORMS)]} forms of pre-trend")
+    # How much wider the fits' intervals would be on Student's t, at the fewest degrees of freedom.
+    chosen = _table("q8_points_pretrends").set_index("form")
+    fewest = int((chosen.n_months - _table("q8_points_fit").groupby("form").size()).min())
+    says(
+        "the normal quantile (Student's t would make the intervals at most {}% wider)",
+        f"{(risk_trends.t_quantile(fewest) / policy.Z95 - 1) * 100:.1f}",
+    )
     starts = _table("q8_points_window_starts")
     assert tuple(starts.start_year) == policy.WINDOW_STARTS
     assert policy.WINDOW_STARTS[0] == risk_trends.FIRST_YEAR
@@ -1015,9 +1022,12 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     says("Rates are per billion vehicle-kilometres, however many people the vehicles carried, with")
     says("exact Poisson intervals, widened for occupant deaths (below)")
     says(
-        "The intervals of a year's occupant deaths by vehicle type also allow for several deaths "
-        "in one crash (see the vehicles paragraph below)"
+        "The intervals of a year's occupant deaths by vehicle type (see the vehicles paragraph "
+        "below) and of the ratio of deaths per kilometre between road types (`deaths_squared_sum` "
+        "in `road_class_risk`) also allow for several deaths in one crash."
     )
+    roads = _table("road_class_risk").dropna(subset="deaths_per_bn_km")
+    assert (roads.deaths_squared_sum > roads.deaths).all()
     # The ranking per kilometre is that of the vehicles' figure, whose caption names its tests.
     says("per kilometre is read from a test of each pair of types, not from whether their")
     says("p-values of that exact test are corrected by Holm's method for every pair")
@@ -1045,7 +1055,12 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
         "year of the run"
     )
     says("The trend's interval takes the years as independent, so it is read only where")
-    says("neighbouring years' residuals do not go together (`residual_lag1` in `factor_trends`)")
+    says(
+        "the correlation between neighbouring years' residuals is at most {} (`residual_lag1` in "
+        "`factor_trends`), a limit that independent years exceed less than one time in twenty. So "
+        "few years cannot show that they are independent.",
+        factors.MAX_RESIDUAL_LAG1,
+    )
     assert (trends.residual_lag1 > factors.MAX_RESIDUAL_LAG1).any()
 
 

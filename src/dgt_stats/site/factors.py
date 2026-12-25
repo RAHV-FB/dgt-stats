@@ -307,6 +307,10 @@ def _facts() -> SimpleNamespace:
     named_together = {row.name for row in together}
     intervals_read = [row for row in stated if row.name not in named_together]
     together_years = {int(row.n_years) for row in together}
+    # Any limit between the largest correlation of a trend whose interval is read and the smallest
+    # of one whose is not divides the trends the same way; both ends rounded inwards.
+    limit_from = math.ceil(max(float(row.residual_lag1) for row in intervals_read) * 100) / 100
+    limit_to = math.floor(min(float(row.residual_lag1) for row in together) * 100) / 100
     # The road-type dispersions: one Poisson model per road type over the same years.
     n_type_years = int(by_type.year.nunique())
     type_df = int(types.df.iloc[0])
@@ -541,6 +545,13 @@ def _facts() -> SimpleNamespace:
         and all(
             float(row.trend_high) < 0 for row in stated_falls if row.name not in named_together
         ),
+        "each of those intervals would still exclude zero at twice the width": all(
+            abs(math.log1p(float(row.trend_change)))
+            > math.log1p(float(row.trend_high)) - math.log1p(float(row.trend_low))
+            for row in intervals_read
+        ),
+        "the limit on the residuals' correlation lies in the range that divides the trends the "
+        "same way": limit_from < factors.MAX_RESIDUAL_LAG1 < limit_to,
         "the shares vary around their trends by more than chance": bool(
             (road_trends.pearson_dispersion > 2).all()
         ),
@@ -927,7 +938,13 @@ def technical_notes(captions: dict[str, str]) -> str:
         "residual and the next is "
         f"{_join([_fmt_dec(row.residual_lag1, 2) for row in f.together])}, where independent "
         f"years would give about {_fmt_dec(-2 / min(f.together_years))}. No interval is read "
-        f"for these. In the other {WORDS[len(f.intervals_read)]} trends behind the page's "
-        "statements the interval lies wholly above zero for a rise and wholly below zero for a "
-        "fall.</p>"
+        "for these.</p>"
+        f"<p>The limit on that correlation is {factors.MAX_RESIDUAL_LAG1:.2f}, which independent "
+        "years exceed less than one time in twenty. It was set with these "
+        f"values in view; any limit from {f.limit_from:.2f} to {f.limit_to:.2f} divides the trends "
+        "the same way. Staying below it does not show that the years are independent: over eight "
+        "or ten years, neighbouring years that go together strongly usually stay below it too, and "
+        f"the interval is then too narrow. In the other {WORDS[len(f.intervals_read)]} trends "
+        "behind the page's statements the interval lies wholly above zero for a rise and wholly "
+        "below zero for a fall, and would at twice the width.</p>"
     )

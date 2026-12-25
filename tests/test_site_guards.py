@@ -289,7 +289,8 @@ def test_the_rates_name_the_intervals_that_are_not_plainly_poisson(
 ) -> None:
     assert (
         "treat counts as Poisson with a known denominator, except those of a year's occupant "
-        "deaths by vehicle type, which also allow for several deaths in one crash"
+        "deaths by vehicle type and of the comparison by road type, which also allow for several "
+        "deaths in one crash"
     ) in _text(data._rates())
     # Were no crash to kill two occupants of one type, or were involvement widened too, the
     # sentence would name the wrong exception.
@@ -301,6 +302,48 @@ def test_the_rates_name_the_intervals_that_are_not_plainly_poisson(
     mutate("q6_rates_2022", lambda r: r.assign(dispersion=1.5))
     with pytest.raises(ValueError, match="allow for several deaths in one crash"):
         data._rates()
+
+
+def test_the_rates_name_the_road_types_only_while_their_deaths_are_counted_by_crash(
+    mutate: Callable[[str, Change], None],
+) -> None:
+    # Were no crash to kill two people, the comparison would be plainly Poisson.
+    mutate("road_class_risk", lambda r: r.assign(deaths_squared_sum=r.deaths))
+    with pytest.raises(ValueError, match="the comparison by road type allows for several deaths"):
+        data._rates()
+
+
+def test_the_seasons_page_counts_the_refits_that_lose_a_month(
+    mutate: Callable[[str, Change], None], captions: dict[str, str]
+) -> None:
+    """With August's adjusted p-value below 0.05 in both refits that pass it, the sentence names
+    February alone; with no month passing it, the clause goes."""
+    page = _text(seasons.page_seasons(captions))
+    assert "in five of the ten refits and August's in two." in page
+
+    def clear(months: tuple[int, ...]) -> Change:
+        def change(table: pd.DataFrame) -> pd.DataFrame:
+            rows = table.month.isin(months) & table.left_out_year.notna()
+            return table.assign(p_holm=table.p_holm.where(~rows, 0.01))
+
+        return change
+
+    mutate("season_month_windows", clear((8,)))
+    page = _text(seasons.page_seasons(captions))
+    assert "adjusted p-value passes 0.05 in five of the ten refits." in page
+    mutate("season_month_windows", clear((2, 8)))
+    page = _text(seasons.page_seasons(captions))
+    assert "of all five stay on their side of the average month." in page
+
+
+def test_the_kilometres_called_estimated_are_those_the_editions_estimated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The page says the kilometres of the last two years, and of the year the two ratios stand
+    furthest above their trends, are partly estimated; one of them measured stops the build."""
+    monkeypatch.setattr(long_run.io_traffic, "ROAD_TRAFFIC_ESTIMATED_YEARS", (2025,))
+    with pytest.raises(ValueError, match="the years whose kilometres the page calls partly"):
+        long_run._facts()
 
 
 def test_the_vehicles_page_sets_only_a_year_of_the_same_approach_against_the_first(
@@ -551,14 +594,14 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
 ) -> None:
     """Against 2019 the page sets the yearly growth in kilometres per tonne of fuel that would
     bring the admissions rise within ordinary variation beside the growth on the measured
-    interurban roads, to the last year and to the year before, leaving out the last year's partly
-    estimated kilometres. The second growth is read from the table, and a table in which
+    interurban roads, to the last year and to the year before, whose kilometres are partly estimated
+    alike. The second growth is read from the table, and a table in which
     kilometres per tonne grew to that year by less than the first stops the build. Where the two
     growths print alike, the page gives the figure once."""
     page = _text(long_run.page_long_run(captions))
     assert (
         "hardly changed over 2013–2019. From 2019 they grew 1.1% a year, both to 2024 and to 2025, "
-        "whose kilometres are partly estimated." in page
+        "on kilometres that are partly estimated in both years." in page
     )
     panel = _table("longrun_km_panel").set_index("year")
 
@@ -1610,6 +1653,12 @@ FACTORS: list[Case] = [
             ("interurban", "Alcohol", "trend_low", -0.1),
             ("urban", "Inappropriate speed", "trend_high", 0.1),
         )
+    ),
+    # The margin that makes the four readings hold were the years to go together.
+    (
+        factors._facts,
+        [_trend("all", "Inappropriate speed", "trend_low", -0.45)],
+        "each of those intervals would still exclude zero at twice the width",
     ),
     (
         factors._facts,

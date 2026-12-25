@@ -102,7 +102,10 @@ MIN_TREND_YEARS = 3
 # A trend's interval takes the years of its run as independent. Above this lag-one correlation of
 # the fit's residuals, neighbouring years are read as going together, and the pages give the trend's
 # direction but no interval. A line fitted to n independent years, n from 3 to 10, leaves −2/n on
-# average and more than this less than one time in twenty (tests/test_factors.py).
+# average and more than this less than one time in twenty (tests/test_factors.py). Staying below it
+# does not show that the years are independent: with three to five years no data can exceed it, and
+# years with a true correlation of 0.5 stay below it about nine times in ten over eight years and
+# three in four over ten. It was set with the correlations of the published trends in view.
 MAX_RESIDUAL_LAG1 = 0.25
 # The records' zone codes (ZONA) within DGT's urban zone, which the report's "vías urbanas", the
 # site's urban streets, cover whole.
@@ -309,7 +312,7 @@ def speed_severity_pooled() -> pd.DataFrame:
     deaths with speed and year as terms (``dispersion``). That dispersion is estimated from the
     same few years, on the model's ``df`` residual degrees of freedom, so the interval uses
     Student's t on those degrees of freedom instead of the normal quantile
-    (``risk_trends.t_quantile``), as every interval resting on such a scatter factor does.
+    (``risk_trends.t_quantile``), as the seasons, the vehicle ratios and the long-run comparisons do.
 
     The adjusted row is the speed coefficient of a quasi-Poisson model of deaths with the number
     of crashes as exposure, and road type and year as factors, with Student's t on its residual

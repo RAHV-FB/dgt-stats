@@ -193,9 +193,9 @@ Every rate names its denominator and what it misses.
   counts of crashes, not kilometres).
 - **Measured kilometres** (Ministerio de Transportes): vehicle-kilometres on the state, regional
   and provincial interurban networks only. Urban streets and some interurban roads are outside
-  them. The latest year is partly estimated: its regional and provincial lengths are the year
-  before's, and the traffic of the administrations that sent no counts is estimated
-  ([`data_sources.md`](data_sources.md)).
+  them. Each recent year is partly estimated in the edition that first gives it: the regional and
+  provincial lengths are the year before's, and the traffic of the administrations that sent no
+  counts is estimated ([`data_sources.md`](data_sources.md)).
 - **Kilometres by driver age**: not measured nationally. They are estimated from travel surveys
   (see the driver paragraph below).
 
@@ -206,8 +206,9 @@ deadly they are once they happen (severity).
 
 - Counts of deaths, crashes or involved drivers are treated as Poisson with a known denominator,
   and a rate against a counted denominator carries an exact 95% (Garwood) interval. Ratios of two
-  rates carry a log-normal interval. The intervals of a year's occupant deaths by vehicle type also
-  allow for several deaths in one crash (see the vehicles paragraph below).
+  rates carry a log-normal interval. The intervals of a year's occupant deaths by vehicle type (see
+  the vehicles paragraph below) and of the ratio of deaths per kilometre between road types
+  (`deaths_squared_sum` in `road_class_risk`) also allow for several deaths in one crash.
 - Trends use quasi-Poisson models. The dispersion is estimated from year-to-year scatter and floored
   at 1, so a series that scatters less than chance does not get an interval narrower than Poisson
   noise.
@@ -319,8 +320,9 @@ a 95% interval for the change in deaths per tonne of fuel and the change against
 ([The 2006 points licence](https://rahv-fb.github.io/dgt-stats/policy.html),
 `policy.py`). A segmented Poisson regression of monthly deaths on a pre-trend, month-of-year terms,
 a level change at July 2006 and a slope change, fitted to January 2000 to November 2007 with
-quasi-Poisson standard errors; its residuals show no serial correlation, so no correction for it
-is made. How the earlier trend would have continued is not known, so the model is fitted under six
+quasi-Poisson standard errors and the normal quantile (Student's t would make the intervals at most
+1.6% wider); its residuals show no serial correlation, so no correction for it is made. How the
+earlier trend would have continued is not known, so the model is fitted under six
 forms of pre-trend: a straight line, a curve, one bend, two bends, a change of level, and a change
 of level with a bend. Each is placed by QAIC on the months before the intervention only. The forms
 that fit those months about as well disagree on whether the fall lasted, so the estimate is
@@ -437,10 +439,11 @@ and the day carry. A factor's share is compared only within runs of years withou
 jump in it. The rule's thresholds are a convention, so the range of thresholds over which the runs
 stay the same is published with them, and the direction of each change stated within a run of three
 years or more is checked against a trend fitted to every year of the run. The trend's interval takes
-the years as independent, so it is read only where neighbouring years' residuals do not go together
-(`residual_lag1` in `factor_trends`). A change that moves every series of a zone in the same year,
-each by less than the rule's threshold, such as the 2015 step in recorded urban crashes, is not a
-jump in any of them.
+the years as independent, so it is read only where the correlation between neighbouring years'
+residuals is at most 0.25 (`residual_lag1` in `factor_trends`), a limit that independent years
+exceed less than one time in twenty. So few years cannot show that they are independent. A change
+that moves every series of a zone in the same year, each by less than the rule's threshold, such as
+the 2015 step in recorded urban crashes, is not a jump in any of them.
 
 **Crash circumstances in Spain**
 ([Crash circumstances and fatal outcomes in Spain](https://rahv-fb.github.io/dgt-stats/severity.html),

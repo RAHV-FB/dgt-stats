@@ -108,7 +108,8 @@ def _pre_period(
 # --------------------------------------------------------------------------- fitting
 
 SEGMENTED_TERMS = {"post": "level change", "post_t": "slope change (per month)"}
-# The two-sided 95 % normal quantile of every interval in the case study.
+# The two-sided 95 % normal quantile of every interval in the case study. The technical notes say
+# how much wider Student's t would make the intervals of its fits.
 Z95 = 1.959963984540054
 # The method paper the technical notes cite on autocorrelated errors, as it is cited and its DOI
 # link; it supplies no number. Linden simulated interrupted time series with a comparison group and

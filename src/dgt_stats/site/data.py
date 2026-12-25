@@ -237,9 +237,9 @@ def _definitions() -> str:
         ("Driver involved", "The driver of a vehicle in an injury crash, injured or not."),
         (
             "Licence holder",
-            "A holder of a driving permit in DGT's census. Rates for car drivers count holders "
-            "of a car (B) licence; those for all motor-vehicle drivers, holders of a licence of "
-            "any class.",
+            "A holder of a driving permit in DGT's census, counted on 31 December of the year. "
+            "Rates for car drivers count holders of a car (B) licence; those for all "
+            "motor-vehicle drivers, holders of a licence of any class.",
         ),
         (
             "Crash frequency",
@@ -320,6 +320,8 @@ def _rates() -> str:
     # The rates per vehicle on the road are the vehicles page's: vehicles involved in crashes,
     # whoever was killed or hurt, and their own occupants killed, over the circulating fleet.
     per_vehicle = read_table("q6_rates_2022")
+    road_types = read_table("road_class_risk")
+    road_types = road_types[road_types.deaths_per_bn_km.notna()]
     _require(
         {
             "the rates per vehicle count vehicles involved in crashes, or their occupants killed, "
@@ -331,6 +333,9 @@ def _rates() -> str:
             "that allow for several deaths in one crash": bool(
                 (per_vehicle.dispersion.notna() == (per_vehicle.measure == "occupant_deaths")).all()
                 and per_vehicle.dispersion.max() > 1
+            ),
+            "the comparison by road type allows for several deaths in one crash": bool(
+                (road_types.deaths_squared_sum > road_types.deaths).all()
             ),
         }
     )
@@ -400,8 +405,10 @@ def _rates() -> str:
         f'<a href="vehicles.html">{TITLES["vehicles"]}</a>.</p>'
         "<h3>Intervals and ordinary year-to-year variation</h3>"
         "<p>Rates carry 95% intervals that treat counts as Poisson with a known denominator, "
-        "except those of a year's occupant deaths by vehicle type, which also allow for several "
-        'deaths in one crash (<a href="#vehicle-kilometres">vehicle types</a>); '
+        "except those of a year's occupant deaths by vehicle type and of the comparison by road "
+        "type, which also allow for several deaths in one crash "
+        '(<a href="#vehicle-kilometres">vehicle types</a>, '
+        '<a href="long-run.html#road-types">road types</a>); '
         "ratios of two rates carry log-normal intervals.</p>"
         "<p>Spain's yearly counts of people admitted to hospital and of injury crashes vary around "
         "their trend more than Poisson chance allows. The variance of deaths is an estimated "

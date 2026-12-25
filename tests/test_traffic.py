@@ -249,6 +249,26 @@ def test_the_current_edition_records_what_it_revised() -> None:
     assert years and all(int(km.year.min()) <= year <= replaced for year in years)
 
 
+def test_the_documents_name_the_years_estimated_in_their_own_editions() -> None:
+    """Every year from the first the record names to the latest was partly estimated when first
+    given, and docs/data_sources.md names the editions whose notes say so. The totals of the
+    editions that are not archived are the 2025 edition's: it repeats them."""
+    from dgt_stats import labels
+    from dgt_stats.paths import PROJECT_ROOT
+
+    years = io_traffic.ROAD_TRAFFIC_ESTIMATED_YEARS
+    assert years == tuple(range(years[0], labels.ROAD_TRAFFIC_YEAR + 1))
+    register = (PROJECT_ROOT / "docs/data_sources.md").read_text(encoding="utf-8")
+    contract = (PROJECT_ROOT / "docs/DATA_CONTRACT.md").read_text(encoding="utf-8")
+    for year in years[:-1]:
+        assert f"`carreteras_{year}.pdf`" in register, year
+    assert (
+        f"The editions of {years[0]} to {years[-2]} did the same for their own last year, and "
+        "later editions repeat those totals." in " ".join(contract.split())
+    )
+    assert not set(years) & set(io_traffic.ROAD_TRAFFIC_REVISIONS[labels.ROAD_TRAFFIC_YEAR][1])
+
+
 def test_the_road_traffic_reader_requires_the_types_to_add_up(monkeypatch) -> None:
     """A row whose four types fall 5 million vehicle-km short of the published total, as the 2009
     row does, is read; one 6 short stops the reader."""
