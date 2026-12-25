@@ -1037,6 +1037,32 @@ def test_a_fit_whose_levels_part_the_outcomes_is_refused_by_name() -> None:
         models.fit_severity(parted, "fatal", names)
 
 
+def test_a_fit_at_its_maximum_is_not_refused_for_rounding(monkeypatch: pytest.MonkeyPatch) -> None:
+    # On some processors rounding makes the last, negligible step look like a tiny fall.
+    rng = np.random.default_rng(20261225)
+    design = np.column_stack([np.ones(5000), rng.integers(0, 2, (5000, 3))]).astype(float)
+    y = (rng.random(5000) < 1 / (1 + np.exp(3 - design[:, 1]))).astype(float)
+    expected, _, expected_bread = models._irls(design, y)
+    exact, calls = models._log_likelihood, []
+
+    def falling(fall: float):
+        def likelihood(*arguments: np.ndarray) -> float:
+            calls.append(1)
+            return exact(*arguments) - fall * len(calls)
+
+        return likelihood
+
+    monkeypatch.setattr(models, "_log_likelihood", falling(1e-7))
+    beta, _, bread = models._irls(design, y)
+    np.testing.assert_allclose(beta, expected, rtol=0, atol=1e-6)
+    np.testing.assert_allclose(bread, expected_bread, rtol=1e-6)
+    # A likelihood that falls while the step still promises a gain is a failure as before.
+    calls.clear()
+    monkeypatch.setattr(models, "_log_likelihood", falling(1e6))
+    with pytest.raises(RuntimeError, match="line search failed"):
+        models._irls(design, y)
+
+
 def test_a_fit_that_does_not_converge_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
     def stuck(*_: object) -> None:
         raise RuntimeError("IRLS did not converge in 25 iterations")

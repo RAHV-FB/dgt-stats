@@ -170,6 +170,11 @@ def design_matrix(frame: pd.DataFrame, predictors: tuple[str, ...]) -> pd.DataFr
     return pd.concat(blocks, axis=1)
 
 
+def _log_likelihood(design: np.ndarray, y: np.ndarray, coefficients: np.ndarray) -> float:
+    eta = np.clip(design @ coefficients, -30, 30)
+    return float(np.sum(y * eta - np.log1p(np.exp(eta))))
+
+
 def _irls(
     design: np.ndarray, y: np.ndarray, max_iter: int = 25, tol: float = 1e-8
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -183,13 +188,9 @@ def _irls(
     beta = np.zeros(k)
     beta[0] = np.log(y.mean() / (1 - y.mean()))
 
-    def log_likelihood(coefficients: np.ndarray) -> float:
-        eta = np.clip(design @ coefficients, -30, 30)
-        return float(np.sum(y * eta - np.log1p(np.exp(eta))))
-
     probability = np.empty(n)
     converged = False
-    current = log_likelihood(beta)
+    current = _log_likelihood(design, y, beta)
     for _ in range(max_iter):
         linear = design @ beta
         np.clip(linear, -30, 30, out=linear)
@@ -201,16 +202,23 @@ def _irls(
         # A full Newton step can overshoot on a level with a handful of events; halve it until
         # the likelihood improves, which leaves the converged estimate unchanged. The step that is
         # applied is the one whose likelihood was evaluated, and a step that lowers the likelihood
-        # is never taken.
+        # by more than rounding is never taken.
         accepted: tuple[float, float] | None = None
         scale = 1.0
         for _halving in range(12):
-            candidate = log_likelihood(beta + scale * step)
+            candidate = _log_likelihood(design, y, beta + scale * step)
             if candidate >= current:
                 accepted = (scale, candidate)
                 break
             scale /= 2
         if accepted is None:
+            # At the maximum the last step gains less than the sum's rounding error, and whether
+            # the likelihood then seems to rise or to fall depends on the processor. The gain the
+            # step promises (half the gradient times the step) tells that from a real failure.
+            if 0 <= gradient @ step / 2 < 1e-9 * max(1.0, abs(current)):
+                beta = beta + step
+                converged = True
+                break
             raise RuntimeError("IRLS line search failed to improve the likelihood")
         scale, candidate = accepted
         beta = beta + scale * step
