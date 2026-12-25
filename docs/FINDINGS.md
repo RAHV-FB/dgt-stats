@@ -1,12 +1,12 @@
 # Findings
 
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
-Spain (2016–2025, from DGT, the traffic authority), Catalonia (2010–2023) and Barcelona (2025), and
-kilometres by driver age. Every result is descriptive or an association in recorded data, not a
-causal effect. The evidence and checks are on the [site](https://rahv-fb.github.io/dgt-stats/).
-Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
-**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
-suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
+Spain (2016–2025, from DGT, Spain's traffic authority), Catalonia (2010–2023) and Barcelona (2025),
+and kilometres by driver age. Every result is descriptive or an association in recorded data, not a
+causal effect. The evidence and checks are on the [site]({SITE_URL}/). Strength: **Strong** is
+counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
+central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
+data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
@@ -37,10 +37,10 @@ Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres
 
 ## 2. Which roads are deadliest per kilometre driven?
 
-Conventional roads, much more than motorways and autovías.
+Conventional roads, much more than motorways and dual carriageways (autovías).
 
 - **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.03 to
-  3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
+  3.78 times those on motorways and dual carriageways in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
 Main limit: urban streets and crossings, and roads of municipalities or other bodies, are left out.
@@ -125,7 +125,7 @@ Crashes recorded with inappropriate speed are deadlier.
 
 - **Moderate.** Crashes in which the police recorded inappropriate speed had 2.0 times the deaths
   per crash of other crashes on the same kind of road (2016–2023; 95% interval 1.7–2.4), from 1.2
-  times on dual carriageways (autovías), not clearly above one, to 5.9 times on urban streets.
+  times on dual carriageways, not clearly above one, to 5.9 times on urban streets.
 - **Weak.** On interurban roads the share of crashes with inappropriate speed recorded was flat to
   2020 (18.6% in 2014, 18.5% in 2020) and fell to 14.4% in 2022. On all roads it fell from 10.0% in
   2014 to 6.9% in 2023, partly because the mix of recorded crashes moved towards urban streets,
@@ -142,12 +142,13 @@ reports for later years count the crashes with speed recorded, but not the death
 
 The kind of crash and where it happens, much more than the weather or the light.
 
-- **Moderate.** In 2016–2025, against a side or front-side collision, a pedestrian struck has 6.2
-  times the odds of a death (5.0–7.6) and a head-on collision 5.8 (5.3–6.3), averages weighted
-  towards interurban roads, which have 70% of the crashes with a death; on urban streets alone a
-  head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an urban street's odds
-  (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the predictors. Unlit
-  darkness has 1.5 times daylight's odds (1.3–1.7) and rain 0.8 times clear weather's (0.7–0.9).
+- **Moderate.** In 2016–2025, against a side or front-side collision of two vehicles, a pedestrian
+  struck by one has 5.3 times the odds of a death (4.8–5.9) and a head-on collision 5.8 (5.3–6.3),
+  averages weighted towards interurban roads, which have 70% of the crashes with a death; on urban
+  streets alone a head-on one has 3.0 (2.4–3.6). A conventional interurban road has 5.0 times an
+  urban street's odds (4.1–6.1), and 4.7 to 5.4 in the other fits that keep the outcome out of the
+  predictors. Unlit darkness has 1.5 times daylight's odds (1.3–1.7) and rain 0.8 times clear
+  weather's (0.7–0.9).
 
 Main limit: the records hold only injury crashes, so odds ratios are associations given a crash, and
 recording differs: the Catalan records fill in alignment, road surface and lighting by the outcome,
@@ -161,14 +162,14 @@ More often those on interurban roads, those involving a heavy vehicle and head-o
 - **Strong.** Of 24,478 crashes with a death or serious injury in Catalonia (2010–2023), 12.6% were
   fatal, and in all 32 province-years of 2016–2023 the fatal ones equal DGT's crashes with a death
   within 24 hours. The fatal share was 19.2% on interurban roads and 6.9% on urban streets, 27.8%
-  with a heavy vehicle involved and 25.0% in head-on collisions (the highest of any kind of crash).
+  with a heavy vehicle involved and 25.0% in head-on collisions (4.3% on urban streets).
 - **Moderate.** Averaged over the crashes, other recorded circumstances held equal, the model puts
   the fatal share with a heavy vehicle involved at 2.0 times that without one (1.8–2.2, coefficient
   uncertainty only; 1.9 to 2.1 times in its variants and refits on two periods). It puts interurban
   front-side collisions of two cars or vans between junctions too low (19.7% against 32.0%
   recorded). Predicting each year of 2016–2023 from earlier ones, it ranks fatal crashes better than
   a table by road and crash type (ROC-AUC 0.74 against 0.71) and, by less, than one also split by
-  heavy vehicle (0.72); on roads through towns (0.55 against 0.58) crashes are too few to tell.
+  heavy vehicle (0.72), though not clearly on every kind of road.
 
 Main limit: the model was tested only within Catalonia; no other source records all its inputs, and
 its 24-hour fatal crashes are, in DGT's records, 67% of the crashes with a death within 30 days on

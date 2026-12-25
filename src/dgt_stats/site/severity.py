@@ -981,8 +981,8 @@ def _facts() -> SimpleNamespace:
     lowest = profiles.loc[profiles[death].idxmin()]
     highest = profiles.loc[profiles[death].idxmax()]
     # The profile whose fitted share with a death lies furthest from the recorded one.
-    gaps = (profiles[death] / profiles[f"recorded_{death}"]).map(math.log).abs()
-    furthest = profiles.loc[gaps.idxmax()]
+    profile_gaps = (profiles[death] / profiles[f"recorded_{death}"]).map(math.log).abs()
+    furthest = profiles.loc[profile_gaps.idxmax()]
     # The year the profiles are predicted in, which the notes name.
     profile_year = int(profiles.year.iloc[0])
 
@@ -1371,11 +1371,11 @@ def _facts() -> SimpleNamespace:
                 apart.iterrows(), _as_sums(apart).iterrows(), strict=True
             )
         ),
-        "allowing for that, each of them, and each Table 1 row that rests on a few provinces, "
-        "stays on its side of 1": all(
+        "allowing for that, each of them but rain's, whose interval includes 1 as it is, and each "
+        "Table 1 row that rests on a few provinces, stays on its side of 1": all(
             (_allowing_for_few(row)[0] > 1) == (float(row.odds_ratio) > 1)
             and (_allowing_for_few(row)[1] > 1) == (float(row.odds_ratio) > 1)
-            for rows in (few_on_streets, few_locations)
+            for rows in (few_on_streets.drop(index=[("weather", "rain")]), few_locations)
             for _, row in rows.iterrows()
         ),
         "the rows the page quotes, the four interurban road types and the conventional road "
@@ -1634,7 +1634,7 @@ def _facts() -> SimpleNamespace:
             holdout.auc_city_years_read.notna().all()
         ),
         "the fitted share with a death of one crash profile lies far from the recorded one": float(
-            gaps.max()
+            profile_gaps.max()
         )
         > math.log(1.5),
         "the crash profiles are predicted in the last year of the records": set(profiles.year)

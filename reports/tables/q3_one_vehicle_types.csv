@@ -1,0 +1,13 @@
+outcome,outcome_label,stratum,level,against,crashes,share_one_vehicle,share_one_vehicle_against,odds_ratio_same_vehicles,odds_ratio,or_low,or_high,effective_df,cr2_width_ratio
+fatal,death within 30 days,all zones,pedestrian struck,side or front-side collision,112360,0.927341,0.00758893,6.17982,5.29802,4.77687,5.87603,20.1889,1.10093
+fatal,death within 30 days,all zones,run-off or overturn,side or front-side collision,155623,0.873669,0.00758893,2.15341,1.84614,1.63863,2.07993,23.9413,1.08336
+fatal,death within 30 days,street,pedestrian struck,side or front-side collision,103186,0.930737,0.00762761,2.73243,6.36711,5.71564,7.09283,13.6773,1.10279
+fatal,death within 30 days,street,run-off or overturn,side or front-side collision,32617,0.721679,0.00762761,3.72163,8.67215,7.32419,10.2682,14.9149,1.11794
+fatal,death within 30 days,interurban road,pedestrian struck,side or front-side collision,6985,0.883465,0.00761291,11.2069,6.85926,5.67929,8.2844,27.2832,1.07699
+fatal,death within 30 days,interurban road,run-off or overturn,side or front-side collision,121102,0.915047,0.00761291,2.20113,1.34722,1.20535,1.50579,26.4629,1.06003
+serious,death or hospitalisation within 30 days,all zones,pedestrian struck,side or front-side collision,112360,0.927341,0.00758893,2.4586,2.62443,2.47863,2.77881,15.4197,1.10978
+serious,death or hospitalisation within 30 days,all zones,run-off or overturn,side or front-side collision,155623,0.873669,0.00758893,1.19119,1.27153,1.18998,1.35867,22.2799,1.0627
+serious,death or hospitalisation within 30 days,street,pedestrian struck,side or front-side collision,103186,0.930737,0.00762761,1.69795,2.57097,2.39029,2.76531,12.3384,1.13917
+serious,death or hospitalisation within 30 days,street,run-off or overturn,side or front-side collision,32617,0.721679,0.00762761,1.48235,2.24452,1.95958,2.57089,14.4968,1.15822
+serious,death or hospitalisation within 30 days,interurban road,pedestrian struck,side or front-side collision,6985,0.883465,0.00761291,5.49505,4.3028,3.80076,4.87114,27.0462,1.07444
+serious,death or hospitalisation within 30 days,interurban road,run-off or overturn,side or front-side collision,121102,0.915047,0.00761291,1.36036,1.06521,0.989484,1.14672,26.7753,1.04408

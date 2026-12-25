@@ -6446,7 +6446,7 @@ BROKEN_INTERVALS = {
             {"outcome": "fatal", "zone": "urban crossing", "road": "conventional"},
             cr2_width_ratio=5.0,
         ),
-        "allowing for that, each of them, and each Table 1 row that rests on a few provinces,",
+        "Table 1 row that rests on a few provinces, stays on its side of 1",
     ),
     "without Catalonia the urban crossing lies outside the wider interval too": (
         "q3_model_coefficients",
