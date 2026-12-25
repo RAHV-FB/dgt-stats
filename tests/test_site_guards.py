@@ -589,15 +589,15 @@ def test_the_fuel_check_says_from_when_both_ratios_stand_above_their_trends(
         long_run.page_long_run(captions)
 
 
-def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_year(
+def test_the_growth_in_kilometres_per_tonne_is_also_given_to_the_year_before_the_last(
     mutate: Callable[[str, Change], None], captions: dict[str, str]
 ) -> None:
     """Against 2019 the page sets the yearly growth in kilometres per tonne of fuel that would
     bring the admissions rise within ordinary variation beside the growth on the measured
-    interurban roads, to the last year and to the year before, whose kilometres are partly estimated
-    alike. The second growth is read from the table, and a table in which
-    kilometres per tonne grew to that year by less than the first stops the build. Where the two
-    growths print alike, the page gives the figure once."""
+    interurban roads, to the last year and to the year before, both on partly estimated
+    kilometres. The second growth is read from the table, and a table in which kilometres per tonne
+    grew to that year by less than the first stops the build. Where the two growths print alike,
+    the page gives the figure once."""
     page = _text(long_run.page_long_run(captions))
     assert (
         "hardly changed over 2013–2019. From 2019 they grew 1.1% a year, both to 2024 and to 2025, "
@@ -616,9 +616,9 @@ def test_the_growth_in_kilometres_per_tonne_is_also_given_before_the_estimated_y
 
     mutate("longrun_km_panel", grown(0.009))
     page = _text(long_run.page_long_run(captions))
-    assert "From 2019 they grew 0.9% a year to 2024, and 1.1% a year to 2025, whose" in page
+    assert "From 2019 they grew 0.9% a year to 2024, and 1.1% a year to 2025, on" in page
     mutate("longrun_km_panel", grown(0.003))
-    with pytest.raises(ValueError, match="to the last year and to the year before its partly"):
+    with pytest.raises(ValueError, match="to the last year and to the year before it"):
         long_run.page_long_run(captions)
 
 

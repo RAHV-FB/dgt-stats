@@ -2811,7 +2811,8 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     for page in (long_run, notes):
         assert "above the range" not in page and "above their range" not in page
         assert "outside the range in" not in page and "outside a range" not in page
-    assert "dual carriageways" not in long_run
+    # The autovías are named dual carriageways, as on every page, with DGT's word beside it once.
+    assert 'motorways and dual carriageways (<span lang="es">autovías</span>) together' in long_run
     # The page gives each year's count since the count's last turning point.
     base = latest.loc[("deaths_30d", "road_fuel")]
     assert f"{components._fmt_pct(float(base.ratio_to_base) - 1)} above 2019" in notes
@@ -2864,7 +2865,7 @@ def test_long_run_page_shows_the_trends_the_projection_and_the_last_year(built: 
     # for some provincial councils, from a curve fitted to the counts received.
     assert (
         "the traffic of the administrations that sent no counts is estimated from the others' "
-        "growth or counts."
+        "growth or counts;"
     ) in " ".join(notes.split())
     # The trend reading of admissions per tonne of fuel, rebuilt over earlier stretches, missed
     # few years against its own ranges, but those ranges were far wider than the published ones:
@@ -4136,8 +4137,8 @@ def test_the_conventional_roads_group_names_the_roads_for_motor_vehicles(built: 
     ) in data
     road_types = _section((built / "long-run.html").read_text(encoding="utf-8"), "road-types")
     assert (
-        "conventional roads, single and dual carriageway, with roads for motor vehicles "
-        f"({marked}), had"
+        "Conventional roads here have one carriageway or two, and roads for motor vehicles "
+        f"({marked}) count with them."
     ) in road_types
 
 
@@ -5544,7 +5545,7 @@ def test_long_run_page_reads_the_road_types_and_the_ranges_from_the_tables(built
     # The faster growth in kilometres per tonne is set against the years its rate comes from.
     assert (
         "Measured kilometres per tonne of fuel grew 0.5% a year over 2011–2019. From 2019 they "
-        "grew faster, by 0.6 percentage points a year to 2025 and by 0.7 points to 2024,"
+        "grew faster, by 0.6 percentage points a year to 2025 and by 0.7 points to 2024;"
         in road_fuel
     )
     assert "than before" not in road_fuel

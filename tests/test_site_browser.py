@@ -1246,7 +1246,9 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
     assert explorer.input_value("#ce-outcome") == "user"
     explorer.keyboard.press("Tab")
     assert explorer.evaluate("document.activeElement.id") == "ce-user"
-    explorer.locator("[data-status]", has_text="deaths within 30 days").wait_for(state="attached")
+    explorer.locator("[data-status]", has_text="within 30 days: pedestrians").wait_for(
+        state="attached"
+    )
     assert explorer.get_attribute("[data-status]", "aria-live") == "polite"
     for control in explorer.query_selector_all(".tool select"):
         label = explorer.evaluate(

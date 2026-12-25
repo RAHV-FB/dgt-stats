@@ -1166,8 +1166,8 @@ def _facts() -> SimpleNamespace:
             same_trend
         ),
         "measured interurban kilometres per tonne grew faster after the base year than the "
-        "admissions threshold against it, to the last year and to the year before its partly "
-        "estimated kilometres, after almost no growth over the scatter window, and less than "
+        "admissions threshold against it, to the last year and to the year before "
+        "it, after almost no growth over the scatter window, and less than "
         "would close the gap to the trend": all(
             hosp_drift < growth
             and (1 + growth) / (1 + drift(scatter_first, fit_end)) - 1 < hosp_trend_drift

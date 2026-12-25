@@ -971,7 +971,7 @@ def test_the_methods_give_the_windows_of_the_points_licence() -> None:
     fewest = int((chosen.n_months - _table("q8_points_fit").groupby("form").size()).min())
     says(
         "the normal quantile (Student's t would make the intervals at most {}% wider)",
-        f"{(risk_trends.t_quantile(fewest) / policy.Z95 - 1) * 100:.1f}",
+        (risk_trends.t_quantile(fewest) / policy.Z95 - 1) * 100,
     )
     starts = _table("q8_points_window_starts")
     assert tuple(starts.start_year) == policy.WINDOW_STARTS
