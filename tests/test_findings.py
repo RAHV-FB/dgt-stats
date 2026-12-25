@@ -7,6 +7,7 @@ import sys
 from typing import Any
 
 import pandas as pd
+from scipy import stats
 
 from dgt_stats import findings
 from dgt_stats.paths import PROJECT_ROOT, TABLES_DIR
@@ -522,6 +523,20 @@ def test_the_answers_on_who_and_which_name_a_higher_share_not_a_majority() -> No
         in section
     )
     assert "Pedestrians, motorcyclists and the oldest" not in section
+    # The share by age is counted in the same records as the claim above it, and Fisher's exact
+    # test tells it apart from every younger band's: Strong by the document's own scale, with no
+    # alternative to state.
+    bands = people.loc["age band"].drop("not recorded")
+    oldest = bands.loc["75+"]
+    assert (bands.share.drop("75+") < oldest.share).all()
+    p_values = [
+        stats.fisher_exact(
+            [[oldest.events, oldest.n - oldest.events], [band.events, band.n - band.events]]
+        ).pvalue
+        for _, band in bands.drop(index="75+").iterrows()
+    ]
+    assert max(p_values) < 0.05
+    assert "- **Strong.** People aged 75 and over had the highest share by age (" in section
 
 
 def test_the_data_section_gives_the_years_of_the_checks_and_the_two_police_counts() -> None:

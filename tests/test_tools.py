@@ -393,11 +393,31 @@ def test_men_and_women_come_from_the_sex_tables(drivers: dict) -> None:
         by_band = drivers["sex"]["observed"][measure_id]
         assert [band for band, shown in by_band.items() if "equal_age" in shown] == ["18+"]
         row = ratios.loc[("18+", column)]
+        spread = f"95% interval {row.age_adjusted_low:.2f}–{row.age_adjusted_high:.2f}"
+        if row.age_adjusted_homogeneity_p < 0.05:
+            spread = (
+                f"{row.age_adjusted_lowest_year:.2f} to {row.age_adjusted_highest_year:.2f} in "
+                "the three years"
+            )
         assert by_band["18+"]["equal_age"] == (
             "This ratio is crude: it also reflects the different ages of men and women. At equal "
-            f"age it is {row.ratio_age_adjusted:.2f} (95% interval {row.age_adjusted_low:.2f}–"
-            f"{row.age_adjusted_high:.2f})."
+            f"age it is {row.ratio_age_adjusted:.2f} ({spread})."
         )
+        # Where the pooled years' ratios differ by more than chance in the counts, and only there,
+        # the lowest and the highest year stand in place of the interval, as on the drivers page.
+        assert {band: shown.get("years_apart") for band, shown in by_band.items()} == {
+            band: (
+                f"{own.ratio_lowest_year:.2f} to {own.ratio_highest_year:.2f} in the three years"
+                if own.homogeneity_p < 0.05
+                else None
+            )
+            for band in by_band
+            for own in [ratios.loc[(band, column)]]
+        }
+    involved = drivers["sex"]["observed"]["involved_per_licence"]
+    assert involved["18+"]["years_apart"] == "1.41 to 1.47 in the three years"
+    assert "(1.46 to 1.51 in the three years)" in involved["18+"]["equal_age"]
+    assert {band for band, shown in involved.items() if "years_apart" in shown} == {"18+", "35-54"}
     assert "At equal age it is 2.26 (95% interval 1.98–2.59)" in observed["18+"]["equal_age"]
 
 

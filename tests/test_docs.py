@@ -1043,6 +1043,22 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
         "the lowest and the highest year's",
         18,
     )
+    # That range is narrower than the interval the vehicles' rule gives, whose ends are typed.
+    car = adults.set_index("scope").loc["car"]
+    ends = []
+    for ratio, high, dispersion, years in (
+        ("ratio", "high", "dispersion", "ratio"),
+        ("ratio_age_adjusted", "age_adjusted_high", "age_adjusted_dispersion", "age_adjusted"),
+    ):
+        low, up = driver_risk.widened_interval(*car[[ratio, high, dispersion, "df"]].astype(float))
+        assert 1 < low < car[f"{years}_lowest_year"] < car[f"{years}_highest_year"] < up
+        ends += [low, up]
+    says(
+        f"That range describes the {WORDS[len(driver_risk.SEX_POOL_YEARS)]} years and is narrower "
+        "than a 95% interval: one widened by their scatter, by the rule of the vehicles' ratios over several years below, runs from "
+        "{} to {}, and from {} to {} at equal age.",
+        *ends,
+    )
     # A year's occupant deaths carry the factor, and no other row of the rates does.
     rates = _table("q6_rates_2022")
     assert (rates.dispersion.notna() == (rates.measure == "occupant_deaths")).all()

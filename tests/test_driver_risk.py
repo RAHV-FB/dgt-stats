@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -109,6 +111,21 @@ def test_involvement_per_licence_holder_carries_the_spread_of_its_years() -> Non
     assert car[yearly[:3]].tolist() == pytest.approx([1.414, 1.473, 10.78], abs=5e-3)
     assert car[at_equal_age[:3]].tolist() == pytest.approx([1.464, 1.510, 6.59], abs=5e-3)
     assert car.homogeneity_p < 1e-4 and car.age_adjusted_homogeneity_p < 0.01
+    # The interval widened for that scatter: the standard error of the counts times the square
+    # root of the dispersion, with Student's t on two degrees of freedom (4.303).
+    t = 4.302652729911275
+    for ratio, high, dispersion, shown in (
+        (car.ratio, car.high, car.dispersion, (1.36, 1.52)),
+        (car.ratio_age_adjusted, car.age_adjusted_high, car.age_adjusted_dispersion, (1.42, 1.55)),
+    ):
+        reach = t * math.sqrt(dispersion) * math.log(high / ratio) / 1.959963984540054
+        ends = driver_risk.widened_interval(ratio, high, dispersion, car.df)
+        assert ends == pytest.approx((ratio * math.exp(-reach), ratio * math.exp(reach)), rel=1e-6)
+        assert tuple(round(end, 2) for end in ends) == shown
+        # Years that scatter less than chance would have them do not narrow the interval.
+        assert driver_risk.widened_interval(ratio, high, 0.2, 2) == pytest.approx(
+            driver_risk.widened_interval(ratio, high, 1.0, 2)
+        )
     # None of the three yearly ratios lies inside the interval of the pooled counts alone.
     assert car.ratio_lowest_year < car.low and car.ratio_highest_year > car.high
 

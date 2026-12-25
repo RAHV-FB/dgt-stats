@@ -1,7 +1,8 @@
 """Driver age and sex: how often car drivers are involved in crashes for the distance they drive,
 and how often a crash kills the driver.
 
-The page states the results in the order of how firmly they are known. Deaths once involved, by
+The opening states the results in the order of how firmly they are known; the sections take
+involvement per kilometre first, then deaths once involved, then men against women. Deaths once involved, by
 age, are counted in DGT's statistical tables and need no estimate of distance. Involvement per
 kilometre by age is an estimate whose size depends on assumptions, and whose direction holds under
 all of them at 18-29 only (at 30-44 and 75 and over the sampling error of the lowest alternative,
@@ -619,6 +620,30 @@ def _facts() -> SimpleNamespace:
         "every age band and at equal age; at 18 and over those years' ratios differ by more than "
         "chance in the counts, crude and at equal age, and the pooled ratio lies between them",
     )
+    # Those yearly values run over less than a 95% interval that allows for their scatter would, by
+    # the rule of the vehicle and speed ratios, and the page gives that interval beside them.
+    widened = [
+        driver_risk.widened_interval(
+            *(float(over_years[c]) for c in (ratio, high, dispersion, "df"))
+        )
+        for ratio, high, dispersion in (
+            ("ratio", "high", "dispersion"),
+            ("ratio_age_adjusted", "age_adjusted_high", "age_adjusted_dispersion"),
+        )
+    ]
+    yearly = [
+        (over_years[f"{of}_lowest_year"], over_years[f"{of}_highest_year"])
+        for of in ("ratio", "age_adjusted")
+    ]
+    _check(
+        all(
+            1 < low < lowest and highest < high
+            for (low, high), (lowest, highest) in zip(widened, yearly, strict=True)
+        ),
+        "the lowest and the highest year's ratios of men's involvement per licence holder to "
+        "women's lie inside the 95% interval widened for the scatter between years, which lies "
+        "above 1, crude and at equal age",
+    )
     # Men killed per km under every regional profile, by the rule the ages follow
     # (:func:`dgt_stats.exposure_risk.ranges.sex_end_reach`): the profile that gives the lowest
     # ratio has its own 95% interval of that ratio above 1, clear of its Monte Carlo error.
@@ -1204,16 +1229,18 @@ def page_drivers(captions: dict[str, str]) -> str:
         f"({float(men_involved.age_adjusted_lowest_year):.2f} to "
         f"{float(men_involved.age_adjusted_highest_year):.2f}), since men holding a car licence "
         "are older. Both ratios differ between the years by more than chance in the counts, so "
-        "the lowest and the highest year stand in place of a 95% interval. The 95% intervals per "
-        f"licence holder and once involved, here and in {sex_figure}, allow for chance in the "
-        "counts only, not for differences between years.</p>"
+        "the lowest and the highest year stand in place of a 95% interval. That range is narrower "
+        "than a 95% interval widened for the scatter between years would be: "
+        f"{_pair(*f.widened[0], 2)}, and {_pair(*f.widened[1], 2)} at equal age.</p>"
         f"<p>Once involved, men died {float(men_fatality.ratio):.2f} times as often as women (95% "
         f"interval {_pair(men_fatality.low, men_fatality.high, 2)}), and "
         f"{float(men_fatality.ratio_age_adjusted):.2f} times at equal age "
         f"({_pair(men_fatality.age_adjusted_low, men_fatality.age_adjusted_high, 2)}), since the "
         f"men involved are older. By age band the ratio ran from {float(most.ratio):.2f} at "
         f"{most.band_label} to {float(least.ratio):.2f} at {least.band_label} (95% interval "
-        f"{_pair(least.low, least.high, 2)}).</p>"
+        f"{_pair(least.low, least.high, 2)}). The 95% intervals per licence holder and once "
+        f"involved, here and in {sex_figure}, allow for chance in the counts only, not for "
+        "differences between years.</p>"
         # Per kilometre, on the kilometres estimated above: involvement is not established.
         "<p>For the distance driven, neither sex is shown to be involved in injury crashes more "
         f"often. Per kilometre in {YEAR}, on kilometres estimated as above, men aged 18 and over "

@@ -435,7 +435,8 @@ def test_men_and_women_side_by_side(browser, server) -> None:
             page.select_option("[name='band']", group)
             headline, detail = _text(page, "[data-headline]"), _text(page, "[data-detail]")
             ratio, low, high = band["ratio"]
-            assert f"{ratio:.2f} times (95% interval {low:.2f}–{high:.2f})" in detail
+            spread = band.get("years_apart", f"95% interval {low:.2f}–{high:.2f}")
+            assert f"{ratio:.2f} times ({spread})" in detail
             # The measure is named in full, licence holders of which licence included.
             assert measures[measure_id]["scale"] in headline, (measure_id, group)
             # Only at 18 and over does the ratio mix ages, and there the tool says so and gives it
@@ -450,6 +451,13 @@ def test_men_and_women_side_by_side(browser, server) -> None:
                 [who, f"{value:.{decimals}f}", f"{low:.{decimals}f}–{high:.{decimals}f}"]
                 for who, (value, low, high) in (("Men", band["men"]), ("Women", band["women"]))
             ], (measure_id, group)
+    # Involvement per licence holder differs between the pooled years by more than chance, so it is
+    # given with the lowest and the highest year's, as on the drivers page, and with no interval.
+    page.select_option("[name='measure']", "involved_per_licence")
+    page.select_option("[name='band']", "18+")
+    detail = _text(page, "[data-detail]")
+    assert "1.44 times (1.41 to 1.47 in the three years)" in detail
+    assert "95% interval" not in detail
     assert not errors
     page.close()
 

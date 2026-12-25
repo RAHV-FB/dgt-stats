@@ -186,7 +186,10 @@
     var f = function (v) { return T.number(v, m.decimals); };
     var part = function (who, x) { return who + " " + f(x[0]) + " (95% interval " + f(x[1]) + "–" + f(x[2]) + ")"; };
     out.headline.textContent = band.label + ": " + part("men", band.men) + ", " + part("women", band.women) + " " + m.scale + ".";
-    out.detail.textContent = "Men against women: " + ratio(band.ratio[0]) + " times (95% interval " + ratio(band.ratio[1]) + "–" + ratio(band.ratio[2]) + ")." +
+    // Where the pooled years' ratios differ by more than chance in the counts, the lowest and the
+    // highest year's stand in place of the interval, as on the drivers page.
+    out.detail.textContent = "Men against women: " + ratio(band.ratio[0]) + " times (" +
+      (band.years_apart || "95% interval " + ratio(band.ratio[1]) + "–" + ratio(band.ratio[2])) + ")." +
       (band.equal_age ? " " + band.equal_age : "");
     var pair = [["Men", band.men], ["Women", band.women]];
     var description = m.label + ", men and women aged " + band.label;

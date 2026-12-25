@@ -1210,6 +1210,20 @@ def test_drivers_page_separates_the_two_questions(built: Path) -> None:
     # is printed for them, and the page and the figure say what the other intervals leave out.
     assert len(driver_risk.SEX_POOL_YEARS) == 3
     assert f"({involved_men.low:.2f}–{involved_men.high:.2f})" not in sexes
+    # The range is not an interval of the rule used for the vehicles, which is wider and is given.
+    widened = [
+        driver_risk.widened_interval(*involved_men[[ratio, high, dispersion, "df"]].astype(float))
+        for ratio, high, dispersion in (
+            ("ratio", "high", "dispersion"),
+            ("ratio_age_adjusted", "age_adjusted_high", "age_adjusted_dispersion"),
+        )
+    ]
+    crude_ends, equal_ends = (f"{low:.2f}–{high:.2f}" for low, high in widened)
+    assert (
+        "so the lowest and the highest year stand in place of a 95% interval. That range is "
+        "narrower than a 95% interval widened for the scatter between years would be: "
+        f"{crude_ends}, and {equal_ends} at equal age." in said[1]
+    )
     only_chance = "allow for chance in the counts only, not for differences between years"
     assert (
         "The 95% intervals per licence holder and once involved, here and in Figure "
