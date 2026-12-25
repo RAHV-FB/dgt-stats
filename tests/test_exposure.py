@@ -64,9 +64,10 @@ def test_census_age_tables_cover_2014_to_2023() -> None:
     assert (by_sex == totals).all()
 
 
-def test_census_2023_workbook_and_text_file_agree_within_two_percent() -> None:
-    tables = exposure.read_census_age_tables(2023)
-    text = exposure.read_census_age_year(2023)
+@pytest.mark.parametrize("year", [2023, 2025])
+def test_the_census_workbook_and_the_text_file_agree_within_two_percent_by_sex(year: int) -> None:
+    tables = exposure.read_census_age_tables(year)
+    text = exposure.read_census_age_year(year)
     assert tables[tables.sex == "total"].n_drivers.sum() == text.n_drivers.sum()
     text_sum = text.groupby(["sex", "band"]).n_drivers.sum()
     for row in tables[(tables.sex != "total") & (tables.band != "unknown")].itertuples():

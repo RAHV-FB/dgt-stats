@@ -41,6 +41,7 @@ from dgt_stats import (
     paths,
     policy,
     risk_trends,
+    road_class,
     seasonality,
     severity_model,
     validate,
@@ -864,10 +865,12 @@ def test_the_methods_say_what_is_reconciled_with_dgt_s_totals() -> None:
         furthest["table_2_3_vehicles"],
     )
     says(
-        "to within {}% of each band as long as the two totals are equal, as they are: the same "
-        "drivers fall in slightly different bands, by at most {}% of one",
+        "the {} and {} ones by age band with those years' tables, to within {}% of each band as "
+        "long as a year's two totals are equal, as they are: the same drivers fall in slightly "
+        "different bands, by at most {}% of one",
+        *validate.CENSUS_AGE_CHECK_YEARS,
         100 * validate.CENSUS_AGE_TOLERANCE,
-        furthest["census_age_2023"],
+        furthest["census_age"],
     )
     says(
         "to within {}%, and {}% once the drivers of a vehicle of unknown type are left out. From "
@@ -887,15 +890,30 @@ def test_the_methods_say_what_is_reconciled_with_dgt_s_totals() -> None:
         *fewer.loc["urban"],
         furthest["table_6_1_drivers"],
     )
-    census = checks[checks.check == "census_age_2023"].set_index("unit")
-    oldest = census.loc["drivers:75+"]
-    assert census.expected.sum() == census.actual.sum()
-    _quotes(SOURCES, "The two have the same number of drivers, {}, but", census.actual.sum())
+    census = checks[checks.check == "census_age"].astype({"year": int})
+    totals = census.groupby("year")[["expected", "actual"]].sum()
+    assert (totals.expected == totals.actual).all()
+    first, latest = validate.CENSUS_AGE_CHECK_YEARS
     _quotes(
         SOURCES,
-        "the largest gap of a band is the {} more it has at 75 and over ({}%)",
-        oldest.actual - oldest.expected,
-        furthest["census_age_2023"],
+        "In each year the two have the same number of drivers, {} in {} and {} in {}, but",
+        totals.actual[first],
+        first,
+        totals.actual[latest],
+        latest,
+    )
+    oldest = census[census.unit == "drivers:75+"].set_index("year")
+    more = oldest.actual - oldest.expected
+    assert (more == (census.actual - census.expected).groupby(census.year).max()).all()
+    _quotes(
+        SOURCES,
+        "it has the largest number more at 75 and over, {} in {} ({}%) and {} in {} ({}%)",
+        more[first],
+        first,
+        100 * more[first] / oldest.expected[first],
+        more[latest],
+        latest,
+        100 * more[latest] / oldest.expected[latest],
     )
     tolerance = io_traffic.ROAD_TRAFFIC_SUM_TOLERANCE
     says("to within {} million vehicle-kilometres", tolerance)
@@ -2396,6 +2414,44 @@ def _coded(place: str) -> pd.DataFrame:
     return _rows("dgt_audit_place_coding", place=place).set_index("year")
 
 
+def test_the_methods_say_which_codes_the_check_allows() -> None:
+    # A missing marker passes only in a field whose own list has it (``codes.allowed_codes``).
+    assert "999" not in codes.allowed_codes("ZONA") and "999" in codes.allowed_codes("ACERA")
+    assert codes.UNDOCUMENTED_CODES.keys() == {"ISLA"}
+    text = _flat(METHODS)
+    assert "documented missing state" not in text
+    assert (
+        "every code, the missing markers 999 and 998 included, is one that the dictionary lists for "
+        "its field, except the island code 0," in text
+    )
+
+
+@pytest.mark.skipif(
+    not paths.DGT_PROCESSED_CRASHES.exists(), reason="run `python scripts/build_tables.py` first"
+)
+def test_the_sources_give_how_the_rest_of_spain_codes_the_owner_of_a_numbered_road() -> None:
+    # No committed table splits these crashes by outcome, so the pair is counted from the records;
+    # the two outcomes together are the crashes of the owner rules' table.
+    columns = ["ANYO", "COD_PROVINCIA", "ZONA", "CARRETERA", "TITULARIDAD_VIA", "TOTAL_MU30DF"]
+    crashes = pd.read_parquet(paths.DGT_PROCESSED_CRASHES, columns=columns)
+    crashes = crashes[
+        crashes.ZONA.eq(1)
+        & crashes.ANYO.le(2024)
+        & ~crashes.COD_PROVINCIA.astype(int).isin(dgt_coding.CATALAN_PROVINCES)
+        & road_class.numbered_name(crashes.CARRETERA)
+    ]
+    off = ~crashes.TITULARIDAD_VIA.isin(dgt_coding.NETWORK_OWNERS)
+    by_outcome = off.groupby(crashes.TOTAL_MU30DF.gt(0)).agg(["sum", "size"])
+    table = _table("dgt_audit_detectors")
+    table = table[table.community.ne("Catalonia") & table.year.le(2024)]
+    assert [*by_outcome.sum()] == [table.numbered_coded_off.sum(), table.numbered_crashes.sum()]
+    _quotes(
+        SOURCES,
+        "4, 5 or 999), against 19% of the fatal ones ({}% and {}% elsewhere)",
+        *_percent(by_outcome["sum"], by_outcome["size"]),
+    )
+
+
 def test_the_sources_give_how_the_catalan_records_code_the_owner() -> None:
     says = partial(_quotes, SOURCES)
     records = _recodings()
@@ -2415,6 +2471,10 @@ def test_the_sources_give_how_the_catalan_records_code_the_owner() -> None:
         "{}% of all their non-fatal interurban crashes as 4 or 5, against {}% of the fatal ones",
         *_percent(by_outcome[codes].sum(axis=1), by_outcome.crashes),
     )
+    rest = _rows("road_class_owner_coding", region="Spain outside Catalonia").groupby("fatal")
+    rest = rest[["crashes", "owner_municipal", "owner_other"]].sum()
+    (both,) = {round(v) for v in _percent(rest.drop(columns="crashes").sum(axis=1), rest.crashes)}
+    says("as 4 or 5, against 27% of the fatal ones ({}% of both elsewhere)", both)
     by_year = owners.groupby("year")[codes].sum()
     says(
         "({} crashes coded 4 and {} coded 5 in 2020; {} and {} in 2021;",
@@ -3177,12 +3237,18 @@ def test_the_sources_give_the_codes_for_a_visibility_and_a_traffic_level_not_kno
     streets = table[table.year.eq(2021)].set_index("province_name").street_owner_not_specified
     assert streets.sum() - streets[list(CATALAN_PROVINCES)].sum() == 1
     says("{} crashes on urban streets (`ZONA = 3`), all but one of them Catalan", streets.sum())
-    jumps = _rows("dgt_audit_code_jumps", level="municipality", year=2019, code="999")
-    jumps = jumps[jumps.name.eq("Madrid")].set_index("field")[["share_before", "share"]]
-    jumps = 100 * jumps.loc[["VISIB_RESTRINGIDA_POR", "CONDICION_NIVEL_CIRCULA"]]
-    (share,) = {round(value) for value in jumps.share_before}
-    says("the visibility and the traffic level of {}% of their crashes in 2018", share)
-    says("in 2018 and of at most {}% in 2019", jumps.share.max())
+    madrid = _coded("Madrid city")
+    visibility, level = (
+        _percent(madrid[f"{field}_not_specified"], madrid.crashes)
+        for field in ("visibility", "traffic_level")
+    )
+    says("they give 999 to the visibility of {}-{}% of", *_over(visibility, 2016, 2018))
+    (share,) = {round(value) for value in level.loc[:2018]}
+    assert not madrid.visibility_not_specified.loc[2019:].any()
+    says(
+        "to the traffic level of {}%, and after them to none and to at most {}%",
+        *(share, level.loc[2019:].max()),
+    )
 
 
 def test_the_sources_give_the_wind_the_fog_and_the_lighting_codes() -> None:

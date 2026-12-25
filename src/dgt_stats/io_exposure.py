@@ -438,10 +438,10 @@ def licence_holders_by_age() -> pd.DataFrame:
     """Licensed drivers by year (2014–2025), sex (male, female, total) and fine age band, national.
 
     2014–2023 come from the published class × age tables (one publication type for the whole
-    series), 2024–2025 from the text files summed over provinces; ``source`` says which. In 2023,
-    which both cover, the same drivers fall in slightly different age bands in the two, by at most
-    0.8 % of a band, and neither source says why; ``validate.check_census_age`` checks that the
-    totals are equal and that no band differs by more than 1 %.
+    series), 2024–2025 from the text files summed over provinces; ``source`` says which. In 2023 and
+    2025, which both cover, the same drivers fall in slightly different age bands in the two, by at
+    most 0.8 % of a band, and neither source says why; ``validate.check_census_age`` checks that
+    each year's totals are equal and that no band differs by more than 1 %.
     """
     tables = read_census_age_tables_all()
     from_tables = (

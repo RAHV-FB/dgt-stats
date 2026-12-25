@@ -17,7 +17,7 @@ def results() -> pd.DataFrame:
 
 FAMILIES = {
     "census_2025",
-    "census_age_2023",
+    "census_age",
     "code_domain",
     "driver_deaths",
     "island_code",
@@ -338,12 +338,12 @@ def test_only_three_checks_of_published_totals_let_the_figures_differ(
     assert set(apart.check) == set(validate.TOLERANCE_CHECKS)
     assert not set(apart.check) & set(validate.CONSISTENCY_CHECKS)
     furthest = apart.groupby("check").relative_gap.max()
-    assert furthest["census_age_2023"] < validate.CENSUS_AGE_TOLERANCE
+    assert furthest["census_age"] < validate.CENSUS_AGE_TOLERANCE
     assert furthest["table_6_1_drivers"] < validate.INFRACTION_TABLE_TOLERANCE
     assert furthest["table_2_3_vehicles"] < validate.VEHICLE_TABLE_TOLERANCE
     assert (apart.gap == apart.actual - apart.expected).all() and (apart.gap != 0).all()
     # The records and table 6.1 fall short of the table they are compared with, never above it.
-    short = apart[apart.check != "census_age_2023"]
+    short = apart[apart.check != "census_age"]
     assert (short.gap < 0).all()
     # Each of their rows says how far apart the figures are and how far they may be.
     assert apart.note.str.startswith("difference ").all()
@@ -360,11 +360,26 @@ def test_the_2025_census_must_equal_its_published_table() -> None:
     assert _failed(validate.check_census(census, table)) == {"drivers:total", "drivers:madrid"}
 
 
-def test_the_2023_census_by_age_must_hold_the_same_drivers_in_nearly_the_same_bands() -> None:
-    tables = io_exposure.read_exposure("censo_edad_tablas")
+def test_the_census_by_age_is_checked_in_every_year_that_both_sources_cover(
+    results: pd.DataFrame,
+) -> None:
+    """The published tables and the text files give the drivers by age of 2023 and of 2025 both;
+    a year that one of them lacks stops the checks instead of leaving its rows out."""
+    checked = results[results.check == "census_age"]
+    assert checked.groupby("year").size().to_dict() == {2023: 15, 2025: 15}
+    tables, text = validate.census_age_tables(), io_exposure.read_exposure("censo_edad")
+    assert set(tables.census_year) & set(text.census_year) == {*validate.CENSUS_AGE_CHECK_YEARS}
+    with pytest.raises(ValueError, match="the 2025 driver census by age lacks"):
+        validate.check_census_age(tables[tables.census_year != 2025], text)
+
+
+@pytest.mark.parametrize("year", validate.CENSUS_AGE_CHECK_YEARS)
+def test_the_census_by_age_must_hold_the_same_drivers_in_nearly_the_same_bands(year: int) -> None:
+    tables = validate.census_age_tables()
+    tables = tables[tables.census_year.isin(validate.CENSUS_AGE_CHECK_YEARS)]
     text = io_exposure.read_exposure("censo_edad")
     assert not _failed(validate.check_census_age(tables, text))
-    census = text[text.census_year == 2023]
+    census = text[text.census_year == year]
     (older,) = census.n_drivers[census.band == "75+"].nlargest(1).index
     # Moving 2% of a band's drivers to the next one fails both bands.
     moved = text.copy()
@@ -379,7 +394,7 @@ def test_the_2023_census_by_age_must_hold_the_same_drivers_in_nearly_the_same_ba
     # A driver too many in all, and no band can be said to hold the same drivers.
     more = text.copy()
     more.loc[older, "n_drivers"] += 1
-    checks = validate.check_census_age(tables, more)
+    checks = [r for r in validate.check_census_age(tables, more) if r.year == year]
     assert not any(result.passed for result in checks)
     assert all(result.note.endswith("and they differ by +1") for result in checks)
 

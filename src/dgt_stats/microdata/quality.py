@@ -172,6 +172,13 @@ def same_minute_records(frame: pd.DataFrame) -> dict[str, int]:
     }
 
 
+def repeated_fatal(frame: pd.DataFrame) -> pd.Series:
+    """The fatal rows beyond the first of each group that :func:`same_minute_records` counts."""
+    keyed = frame.dropna(subset=SAME_CRASH)
+    extra = keyed.duplicated(SAME_CRASH, keep="first") & keyed.fatal.eq(1)
+    return extra.reindex(frame.index, fill_value=False)
+
+
 def cat_checks(frame: pd.DataFrame) -> pd.DataFrame:
     """Consistency of the Catalan file. No row repeats another in every source column; the rows
     that repeat another in everything but the time (:func:`differ_only_in_time`) are counted and

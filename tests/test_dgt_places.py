@@ -313,7 +313,8 @@ def test_the_trend_without_its_step_keeps_the_citys_former_rate_in_its_last_year
 
 
 def test_the_scan_finds_a_jump_in_any_field_place_and_year() -> None:
-    fields = {field: 1 for field in dgt_coding.CANDIDATES}
+    assert set(dgt_places.SCANNED) == set(codes.CATEGORICAL_COLUMNS) - {"COD_PROVINCIA"}
+    fields = {field: 1 for field in dgt_places.SCANNED}
 
     def place(code: str, year: int, n: int, **changed: object) -> dict[str, object]:
         province = {"COD_PROVINCIA": int(code[:2]), "COD_MUNICIPIO": code}
@@ -502,7 +503,7 @@ def test_the_committed_tables_are_what_the_records_give(name: str) -> None:
 def test_the_scan_of_the_codes_finds_changes_the_study_names_elsewhere() -> None:
     jumps = dgt_places.code_jumps()
     outside = jumps[jumps.community.ne("Catalonia")]
-    assert (len(jumps), len(outside)) == (996, 384)
+    assert (len(jumps), len(outside)) == (1070, 458)
     found = set(zip(jumps.name, jumps.year, jumps.field))
     for change in (
         ("Madrid", 2019, "CONDICION_METEO"),  # the city's weather is recorded from then
@@ -510,6 +511,8 @@ def test_the_scan_of_the_codes_finds_changes_the_study_names_elsewhere() -> None
         ("Girona", 2023, "TITULARIDAD_VIA"),  # the Catalan streets' owner
         ("Barcelona", 2021, "VISIB_RESTRINGIDA_POR"),  # "other restrictions" for "unknown"
         ("Barcelona", 2024, "TIPO_VIA"),  # the city's streets as roads of another type
+        ("Bilbao", 2021, "SENTIDO_1F"),  # the direction "unknown"
+        ("Madrid", 2025, "ISLA"),  # the island code 0, which DGT's dictionary does not list
     ):
         assert change in found, change
     # No field moves between the days of the week, whose codes no body changes.

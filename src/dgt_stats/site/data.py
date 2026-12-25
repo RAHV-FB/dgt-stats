@@ -1760,22 +1760,21 @@ def _regional_breaks() -> str:
             == int(catalan[overturn].sum() + catalan[fall].sum())
         }
     )
-    # Madrid city's visibility and traffic level "not specified", where its weather is: the scan of
-    # every code (``dgt_places.code_jumps``) lists them for the year after.
-    jumps = read_table("dgt_audit_code_jumps")
-    madrid_blank = jumps[
-        jumps.level.eq("municipality")
-        & jumps.name.eq("Madrid")
-        & jumps.year.eq(early_last + 1)
-        & jumps.code.eq(str(codes.NOT_SPECIFIED_CODE))
-        & jumps.field.isin([dgt_coding.VISIBILITY, "CONDICION_NIVEL_CIRCULA"])
-    ]
+    # Madrid city's weather, visibility and traffic level, "not specified" in the same years.
+    madrid_blank = pd.concat(
+        [
+            share(madrid, f"{field}_not_specified")
+            for field in ("weather", "visibility", "traffic_level")
+        ],
+        axis=1,
+    )
     _require(
         {
-            "Madrid city's visibility and traffic level are not specified in most crashes of the "
-            "last year whose weather is, and in almost none the year after": len(madrid_blank) == 2
-            and bool((madrid_blank.share_before > 0.9).all())
-            and bool((madrid_blank.share < 0.01).all()),
+            "Madrid city's weather, visibility and traffic level are not specified in most crashes "
+            "of each year to the last of the early ones, and in almost none after": bool(
+                (madrid_blank.loc[early] > 0.9).all(axis=None)
+            )
+            and bool((madrid_blank.loc[late] < 0.01).all(axis=None)),
         }
     )
     explorer = f'<a href="crash-explorer.html">{TITLES["crash-explorer"]}</a>'
@@ -1842,12 +1841,11 @@ def _regional_breaks() -> str:
         f"{_move_words(_regime_move(basque_types, 'run-off or overturn'))} and that of a fall "
         f"{_move_words(_regime_move(basque_types, 'fall'))}).</li>"
         "<li>Some records leave the weather and other conditions unrecorded far more often in some "
-        "years. Madrid city's give the weather “not specified” to "
-        f"{_pct_range(share(madrid, 'weather_not_specified').loc[early])} of their crashes a year "
-        f"in {first}–{early_last} and to none after, and the visibility and the traffic level to "
-        f"{_pct_range(madrid_blank.share_before)} in {early_last} and at most "
-        f"{_fmt_pct(float(madrid_blank.share.max()))} in {early_last + 1}; the Basque Country's "
-        "give the weather, the road surface and the alignment “unknown” to "
+        "years. Madrid city's give the weather, the visibility and the traffic level “not "
+        f"specified” to {_pct_range(madrid_blank.loc[early].stack())} of their crashes a year in "
+        f"{first}–{early_last} and to at most {_fmt_pct(madrid_blank.loc[late].to_numpy().max())} "
+        "after; the Basque Country's give the weather, the road surface and the alignment "
+        "“unknown” to "
         + _join([_fmt_pct(float(share(basque, c).loc[first]), 0) for c in unknown])
         + f" of theirs in {first}, against at most "
         + _join([_fmt_pct(float(share(basque, c).loc[first + 1 :].max()), 0) for c in unknown])
@@ -2785,7 +2783,7 @@ def _checks() -> str:
             "city, in Barcelona city's lighting or in Madrid city's zone, and reads no road name": (
                 not barcelona.field.isin(["TIPO_ACCIDENTE", "CONDICION_ILUMINACION"]).any()
                 and not madrid.field.isin(["TIPO_ACCIDENTE", "ZONA"]).any()
-                and not {"CARRETERA", "CARRETERA_CRUCE"} & set(dgt_coding.CANDIDATES)
+                and not {"CARRETERA", "CARRETERA_CRUCE"} & set(dgt_places.SCANNED)
             ),
             "the scan of every code lists no jump in the Catalan records' crash types, nor in the "
             "codes for falls, obstacles, run-offs and overturns in the Basque records": not (
@@ -2828,8 +2826,8 @@ def _checks() -> str:
         f"and another {_fmt_int(consistency.sum())} ask whether the yearbook series adds up and "
         "the kilometre releases repeat one another. Every check passes. All but "
         f"{_fmt_int(len(apart))} of the first group are exact, and those {_fmt_int(len(apart))} "
-        f"are within a set tolerance: the {years['census_age_2023']} driver census by age (at "
-        f"most {_pct_at_most(furthest['census_age_2023'])} apart in a band, with equal totals), "
+        f"are within a set tolerance: the driver census by age in {years['census_age']} (at "
+        f"most {_pct_at_most(furthest['census_age'])} apart in a band, with equal totals), "
         f"the drivers in table 6.1 ({_pct_at_most(furthest['table_6_1_drivers'])}) and the "
         f"vehicles involved in {_join([str(y) for y in vehicles_apart])} "
         f"({_pct_at_most(furthest['table_2_3_vehicles'], 2)}). The "

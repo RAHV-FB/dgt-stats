@@ -1563,21 +1563,36 @@ series_road_users,2025,drivers_and_passengers:hospitalised_30d:urban,3485,3468,T
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:all,115250,115107,True,the Bicicletas column leaves out 143 cyclists that TOTAL and TABLA 2.2 count
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:interurban,48212,48196,True,the Bicicletas column leaves out 16 cyclists that TOTAL and TABLA 2.2 count
 series_road_users,2025,drivers_and_passengers:non_hospitalised_30d:urban,67038,66911,True,the Bicicletas column leaves out 127 cyclists that TOTAL and TABLA 2.2 count
-census_age_2023,2023,drivers:15-17,56644,56305,True,difference -339; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:18-20,489985,487041,True,difference -2944; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:21-24,1223892,1222059,True,difference -1833; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:25-29,1769437,1767327,True,difference -2110; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:30-34,2077779,2074952,True,difference -2827; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:35-39,2394508,2389186,True,difference -5322; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:40-44,2941128,2934696,True,difference -6432; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:45-49,3425264,3421313,True,difference -3951; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:50-54,3172723,3174095,True,difference +1372; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:55-59,2900256,2899186,True,difference -1070; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:60-64,2419028,2422571,True,difference +3543; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:65-69,1890302,1895075,True,difference +4773; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:70-74,1363790,1367365,True,difference +3575; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:75+,1789835,1803400,True,difference +13565; tolerance 1% a band while the totals are equal
-census_age_2023,2023,drivers:unknown,1,1,True,difference +0; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:15-17,56644,56305,True,difference -339; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:18-20,489985,487041,True,difference -2944; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:21-24,1223892,1222059,True,difference -1833; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:25-29,1769437,1767327,True,difference -2110; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:30-34,2077779,2074952,True,difference -2827; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:35-39,2394508,2389186,True,difference -5322; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:40-44,2941128,2934696,True,difference -6432; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:45-49,3425264,3421313,True,difference -3951; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:50-54,3172723,3174095,True,difference +1372; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:55-59,2900256,2899186,True,difference -1070; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:60-64,2419028,2422571,True,difference +3543; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:65-69,1890302,1895075,True,difference +4773; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:70-74,1363790,1367365,True,difference +3575; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:75+,1789835,1803400,True,difference +13565; tolerance 1% a band while the totals are equal
+census_age,2023,drivers:unknown,1,1,True,difference +0; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:15-17,61545,61078,True,difference -467; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:18-20,494652,491545,True,difference -3107; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:21-24,1271837,1269848,True,difference -1989; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:25-29,1820926,1818396,True,difference -2530; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:30-34,2054242,2050973,True,difference -3269; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:35-39,2334960,2331842,True,difference -3118; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:40-44,2732596,2726615,True,difference -5981; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:45-49,3341993,3334709,True,difference -7284; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:50-54,3312079,3312713,True,difference +634; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:55-59,2982556,2983829,True,difference +1273; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:60-64,2567905,2571010,True,difference +3105; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:65-69,2089846,2092415,True,difference +2569; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:70-74,1456313,1461907,True,difference +5594; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:75+,1951184,1965754,True,difference +14570; tolerance 1% a band while the totals are equal
+census_age,2025,drivers:unknown,2,2,True,difference +0; tolerance 1% a band while the totals are equal
 table_2_3_vehicles,2020,vehicles,124957,124957,True,difference +0; tolerance 0.1%
 table_2_3_vehicles,2021,vehicles,158492,158492,True,difference +0; tolerance 0.1%
 table_2_3_vehicles,2022,vehicles,169276,169276,True,difference +0; tolerance 0.1%

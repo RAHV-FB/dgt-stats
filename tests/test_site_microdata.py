@@ -579,6 +579,17 @@ def test_catalonia_notes_count_the_rows_that_probably_record_a_crash_twice(
         f"{_count_word(only_time)} more rows are identical to another in everything but the time"
         in notes
     )
+    # DGT's records equal the file's fatal crashes in every province-year, repeats included.
+    shared = _table("cat_vs_dgt_province_year")
+    assert (shared.cat_crashes_fatal == shared.dgt_crashes_fatal_24h).all()
+    repeated = int(shared.cat_crashes_fatal_repeated.sum())
+    fatal = int(checks["fatal rows in those groups beyond the first of each"])
+    assert 0 < repeated <= fatal
+    assert (
+        "so the national counts probably include these repeats too: "
+        f"{_count_word(repeated)} of the {_count_word(fatal)} fatal rows fall in "
+        f"{shared.year.min()}–{shared.year.max()}." in notes
+    )
 
 
 def test_severity_page_does_not_say_uneven_recording_rules_out_a_predictive_model(

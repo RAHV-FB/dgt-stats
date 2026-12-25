@@ -1,12 +1,12 @@
 # Findings
 
 This study covers road deaths and injuries in Spain from 1993 to 2025, police crash records for
-Spain (2016–2025, from DGT, the traffic authority), Catalonia (2010–2023) and Barcelona (2025), and
-kilometres by driver age. Every result is descriptive or an association in recorded data, not a
-causal effect. The evidence and checks are on the [site](https://rahv-fb.github.io/dgt-stats/).
-Strength: **Strong** is counted, or an interval far from no effect that survives the checks.
-**Moderate** is clear on the central assumptions, open to a stated alternative. **Weak** is
-suggestive. **Not established**: the data cannot tell. Unnamed bracketed ranges are 95% intervals.
+Spain (2016–2025, from DGT, Spain's traffic authority), Catalonia (2010–2023) and Barcelona (2025),
+and kilometres by driver age. Every result is descriptive or an association in recorded data, not a
+causal effect. The evidence and checks are on the [site]({SITE_URL}/). Strength: **Strong** is
+counted, or an interval far from no effect that survives the checks. **Moderate** is clear on the
+central assumptions, open to a stated alternative. **Weak** is suggestive. **Not established**: the
+data cannot tell. Unnamed bracketed ranges are 95% intervals.
 
 ## 1. How have road deaths changed since 1993?
 
@@ -37,10 +37,10 @@ Main limit: neither fuel sold nor, from 2008, the measured interurban kilometres
 
 ## 2. Which roads are deadliest per kilometre driven?
 
-Conventional roads, much more than motorways and autovías.
+Conventional roads, much more than motorways and dual carriageways (autovías).
 
 - **Strong.** Per measured vehicle-kilometre, deaths on conventional interurban roads were 3.03 to
-  3.78 times those on motorways and autovías in each year of 2016–2025; in 2025, 3.45 times
+  3.78 times those on motorways and dual carriageways in each year of 2016–2025; in 2025, 3.45 times
   (3.00–3.96, taking the kilometres as exact; those of 2025 are partly estimated).
 
 Main limit: urban streets and crossings, and roads of municipalities or other bodies, are left out.
@@ -125,7 +125,7 @@ Crashes recorded with inappropriate speed are deadlier.
 
 - **Moderate.** Crashes in which the police recorded inappropriate speed had 2.0 times the deaths
   per crash of other crashes on the same kind of road (2016–2023; 95% interval 1.7–2.4), from 1.2
-  times on dual carriageways (autovías), not clearly above one, to 5.9 times on urban streets.
+  times on dual carriageways, not clearly above one, to 5.9 times on urban streets.
 - **Weak.** On interurban roads the share of crashes with inappropriate speed recorded was flat to
   2020 (18.6% in 2014, 18.5% in 2020) and fell to 14.4% in 2022. On all roads it fell from 10.0% in
   2014 to 6.9% in 2023, partly because the mix of recorded crashes moved towards urban streets,
@@ -188,7 +188,7 @@ Main limit: one year of the crashes the city police attended, as shares, not rat
 
 As counts, well; as measures of causes or of kilometres by age, only within the limits above.
 
-- **Strong.** All 1,159 checks against totals and codes DGT publishes (2014–2025) pass, 36 to within
+- **Strong.** All 1,174 checks against totals and codes DGT publishes (2014–2025) pass, 50 to within
   1.1% and the rest exactly, and so do all 642 (1993–2025) that its yearbook series adds up (but for
   some cyclists from 2024) and its kilometre releases repeat one another. In Barcelona in 2025 DGT's
   records hold 6,827 crashes with a victim and the city police's 6,851, but 619 and 689 in July.

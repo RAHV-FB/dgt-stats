@@ -253,6 +253,8 @@ def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> 
     assert out["groups of rows sharing them"] == 1
     assert out["rows in those groups beyond the first of each"] == 2
     assert out["fatal rows in those groups beyond the first of each"] == 2
+    # The rows themselves, which the comparison with DGT's records counts by province and year.
+    assert quality.repeated_fatal(frame).tolist() == [False, True, True, False, False, False]
     assert out["pairs of rows sharing them at the same minute"] == 3
     assert out["pairs of rows sharing them one minute apart"] == 3
     assert list(out.values())[0] == 3

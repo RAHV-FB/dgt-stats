@@ -1611,9 +1611,9 @@ def recoded_roads(row: pd.Series) -> list[tuple[str, int, int]]:
 # Basque Country's crash-type codes move in 2017 and in 2021-2023 (the obstacle and run-off codes,
 # "other crash type", the overturn and fall codes), and its weather, surface and alignment
 # "unknown" codes in 2017; Madrid city's records code almost no head-on or side collision
-# before 2019, and in 2016-2018 give the urban-motorway zone and the weather "not specified" (999)
-# en bloc; Andalusia's records of 2016-2018 give the weather and the surface "unknown" more often
-# than later. The first place that holds a crash takes it.
+# before 2019, and in 2016-2018 give the urban-motorway zone and the weather, the visibility and the
+# traffic level "not specified" (999) en bloc; Andalusia's records of 2016-2018 give the weather and
+# the surface "unknown" more often than later. The first place that holds a crash takes it.
 MADRID_CITY = features.MADRID_CITY
 ANDALUSIAN_PROVINCES = tuple(int(code) for code in features.ANDALUSIAN_PROVINCES)
 PLACES: tuple[tuple[str, tuple[int, ...], str | None], ...] = (
@@ -1635,6 +1635,8 @@ PLACE_MISSING_CODES = (
     ("CONDICION_FIRME", 9, "surface_unknown"),
     ("CONDICION_ILUMINACION", codes.NOT_SPECIFIED_CODE, "lighting_not_specified"),
     ("TRAZADO_PLANTA", 4, "alignment_unknown"),
+    (VISIBILITY, codes.NOT_SPECIFIED_CODE, "visibility_not_specified"),
+    ("CONDICION_NIVEL_CIRCULA", codes.NOT_SPECIFIED_CODE, "traffic_level_not_specified"),
 )
 
 

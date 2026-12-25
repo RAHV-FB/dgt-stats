@@ -106,17 +106,17 @@ with DGT's own totals, exactly or within the tolerances below (`validate.py`, en
   its table 5 repeats each release's own vehicle-kilometres for its year (the study holds no release
   of DGT's 2023 estimates, so that year's vehicle-kilometres rest on the 2025 release alone);
 - the 2025 driver census text file with the published census table, in total and by province,
-  exactly, and the 2023 one by age band with that year's table, to within 1% of each band as long as
-  the two totals are equal, as they are: the same drivers fall in slightly different bands, by at
-  most 0.8% of one, and neither source says why;
+  exactly, and the 2023 and 2025 ones by age band with those years' tables, to within 1% of each
+  band as long as a year's two totals are equal, as they are: the same drivers fall in slightly
+  different bands, by at most 0.8% of one, and neither source says why;
 - the drivers in table 6.1 with those in table 4.2, to within 1.5%, and 0.5% once the drivers of a
   vehicle of unknown type are left out. From 2016 table 6.1 counts up to 1.1% fewer; at least half
   of each gap is drivers of a vehicle of unknown type, and neither table says why. The blocks of
   table 6.1 that publish a total agree exactly;
 - the speed report's own crashes and deaths with the microdata restricted to its provinces, exactly;
-- that every code is in the dictionary or is a documented missing state, except the island code
-  0, which the dictionary does not list and the study admits as undocumented
-  (`codes.UNDOCUMENTED_CODES`);
+- that every code, the missing markers 999 and 998 included, is one that the dictionary lists for
+  its field, except the island code 0, which the dictionary does not list and the study admits as
+  undocumented (`codes.UNDOCUMENTED_CODES`);
 - that, in every year, the island field names an island only in the Balearic and Canary provinces,
   and there only one of the crash's own province.
 
