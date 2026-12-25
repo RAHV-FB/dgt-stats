@@ -752,6 +752,15 @@ def _catalonia_facts() -> SimpleNamespace:
     pairs_same_minute = int(checks["pairs of rows sharing them at the same minute"])
     pairs_a_minute_apart = int(checks["pairs of rows sharing them one minute apart"])
     fatal_share_without = (overall.events - fatal_copies) / (overall.n - extra_copies)
+    # DGT's records hold as many fatal crashes in every province-year they share with the file, so
+    # they count the repeated rows of those years too.
+    repeated_in_dgt = int(dgt.cat_crashes_fatal_repeated.sum())
+    _check(
+        bool((dgt.ratio_fatal_24h == 1).all()) and 0 < repeated_in_dgt <= fatal_copies,
+        "catalonia",
+        "DGT's fatal crashes equal the file's in every province-year both cover, and some of the "
+        "fatal rows recorded more than once fall in those years",
+    )
     _check(
         0 < extra_copies < 0.01 * overall.n
         and pairs_same_minute > 2 * pairs_a_minute_apart
@@ -1132,6 +1141,10 @@ def _catalonia_notes(captions: dict[str, str]) -> str:
         f"{_fmt_int(f.extra_copies)} rows beyond the first of each group, "
         f"{_count_word(f.fatal_copies)} of them fatal, the fatal share would still be "
         f"{_fmt_pct(f.fatal_share_without)}.</p>"
+        "<p>DGT's records hold as many fatal crashes in every province and year both sources "
+        "cover, so the national counts probably include these repeats too: "
+        f"{_count_word(f.repeated_in_dgt)} of the {_count_word(f.fatal_copies)} fatal rows fall in "
+        f"{f.overlap}.</p>"
     )
 
 

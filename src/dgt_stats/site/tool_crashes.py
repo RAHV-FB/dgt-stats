@@ -153,9 +153,10 @@ def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]
     One entry per region and year: the region's position and its name as an owner ("the Basque
     Country's"), the year, the road types between which crashes move (positions in the road
     list), and those of them on which the region's records hold no crash that year though they
-    did the year before.
+    did the year before, with the years for which they hold none from then on (``empty``).
     """
     moves = read_table("dgt_audit_road_breaks")
+    years = sorted(int(year) for year in table.year.unique())
     label = crash_cells.ROAD_TYPES
     counts = table.groupby(["community", "road_type", "year"]).injury_crashes.sum()
     out = []
@@ -169,6 +170,13 @@ def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]
             if counts.get((community, dimensions["roads"][road], int(year)), 0) == 0
             and counts.get((community, dimensions["roads"][road], int(year) - 1), 0) > 0
         ]
+        empty: list[int] = []
+        for later in years[years.index(int(year)) :] if none else []:
+            if any(
+                counts.get((community, dimensions["roads"][road], later), 0) > 0 for road in none
+            ):
+                break
+            empty.append(later)
         out.append(
             {
                 "region": dimensions["regions"].index(community),
@@ -176,6 +184,7 @@ def _coding_breaks(table, dimensions: dict[str, list]) -> list[dict[str, object]
                 "year": int(year),
                 "roads": roads,
                 "none": none,
+                "empty": empty,
             }
         )
     return out
@@ -386,6 +395,8 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
         rest_other.loc[other_years],
         other_share.loc[after_other],
     )
+    struck_share = share("Basque Country", dgt_coding.PEDESTRIAN_CODE)
+    struck_spans = _spans(struck_share.loc[[peak_other]], struck_share.drop(peak_other))
     overturn_share = share("Basque Country", dgt_coding.OVERTURN_CODE)
     rest_overturn = share(rest, dgt_coding.OVERTURN_CODE)
     after_overturn = [year for year in every if year > overturn_years[-1]]
@@ -473,7 +484,8 @@ def _type_regimes(table: pd.DataFrame, region_list: list[str]) -> list[dict[str,
                 f"give “other crash type” to {other_spans[0]} of their crashes a year until "
                 f"{before_peak[-1]} and to {other_spans[1]} in {peak_other}, against "
                 f"{other_spans[2]} in the rest of Spain's records and {other_spans[3]} in their own "
-                f"from {after_other[0]}",
+                f"from {after_other[0]}; in {peak_other} they give the code for a pedestrian struck "
+                f"to {struck_spans[0]}, against {struck_spans[1]} in their other years",
             ),
             part(
                 overturn_years,

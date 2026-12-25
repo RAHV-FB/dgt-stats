@@ -275,7 +275,20 @@ def test_the_data_file_names_every_move_between_road_types(table: pd.DataFrame) 
         for b in payload["breaks"]
         for road in b["none"]
     ]
-    assert nones == [("Catalonia", "Urban streets")]
+    assert nones == [("Balearic Islands", "Dual carriageways"), ("Catalonia", "Urban streets")]
+    # And for how long: the Balearic records code no crash as on a dual carriageway from the year of
+    # their move to the last, the Catalan ones only one year without a crash on an urban street.
+    last = int(table.year.max())
+    empty = {payload["regions"][b["region"]]: b["empty"] for b in payload["breaks"] if b["none"]}
+    assert empty == {"Balearic Islands": list(range(2022, last + 1)), "Catalonia": [2024]}
+    assert all(b["empty"] == [] for b in payload["breaks"] if not b["none"])
+    (islands,) = (
+        b for b in payload["breaks"] if payload["regions"][b["region"]] == "Balearic Islands"
+    )
+    assert [payload["roads"][road] for road in islands["roads"]] == [
+        "Dual carriageways",
+        "Motorways",
+    ]
 
 
 @needs_table
@@ -378,6 +391,28 @@ def test_a_change_that_is_small_or_opposite_in_the_count_or_the_share_is_no_move
     assert dgt_coding.road_group_breaks(_records(counts)).empty
 
 
+def test_a_group_emptied_or_filled_is_a_move_at_fewer_crashes() -> None:
+    """No road type loses or gains every crash at the turn of a year, so 50 crashes are enough
+    where the group has none in one of the two years, and the road recoded names the partner, not
+    the conventional roads, whose crashes rise by more. With one crash left it is no move, nor
+    with fewer than 50 to lose."""
+
+    def counts(before: int, after: int) -> dict[tuple, int]:
+        return {
+            (2021, 7, 1, 3, "Ma-20"): before, (2021, 7, 1, 2, "Ma-20"): 1,
+            (2021, 7, 1, 6): 800, (2021, 7, 1, 2): 100,
+            (2022, 7, 1, 3, "Ma-20"): after, (2022, 7, 1, 2, "Ma-20"): 35,
+            (2022, 7, 1, 6): 900, (2022, 7, 1, 2): 120,
+        }  # fmt: skip
+
+    (row,) = dgt_coding.road_group_breaks(_records(counts(60, 0))).itertuples()
+    assert (row.road_group, row.before, row.after) == ("dual_carriageway", 60, 0)
+    assert (row.partner, row.roads) == ("motorway", "MA-20 (60 to 0)")
+    assert (row.partner_before, row.partner_after) == (101, 155)
+    assert dgt_coding.road_group_breaks(_records(counts(60, 1))).empty
+    assert dgt_coding.road_group_breaks(_records(counts(49, 0))).empty
+
+
 def test_the_partner_of_a_move_is_read_on_the_shares_where_no_count_moves_the_other_way() -> None:
     counts = {
         (2020, 48, 2, 9): 1_800, (2020, 48, 2, 14): 200,
@@ -419,6 +454,7 @@ def test_the_rule_finds_the_years_the_study_names() -> None:
         for (community, zone, road_group), part in out.groupby(["community", "zone", "road_group"])
     }
     assert found == {
+        ("Balearic Islands", "interurban", "dual_carriageway"): [2022],
         ("Basque Country", "interurban", "conventional"): [2017],
         ("Basque Country", "interurban", "other"): [2017, 2021],
         ("Basque Country", "urban", "other"): [2021, 2024],
@@ -697,6 +733,12 @@ def test_the_records_that_code_the_crash_type_their_own_way_follow_the_checks() 
         ),
         changed(
             "Basque Country",
+            other_year,
+            dgt_coding.PEDESTRIAN_CODE,
+            int(basque.loc[other_year - 1, f"code_{dgt_coding.PEDESTRIAN_CODE}"]),
+        ),
+        changed(
+            "Basque Country",
             overturn_year,
             dgt_coding.OVERTURN_CODE,
             int(rest_share.loc[overturn_year] * basque.loc[overturn_year, "crashes"]),
@@ -892,14 +934,18 @@ def test_the_data_file_names_the_records_that_code_the_crash_type_their_own_way(
     other = _share(places, "Basque Country", dgt_coding.OTHER_TYPE_CODE)
     other_rest = _share(places, "rest of Spain", dgt_coding.OTHER_TYPE_CODE)
     until = dgt_coding.BASQUE_OTHER_YEAR
+    struck = _share(places, "Basque Country", dgt_coding.PEDESTRIAN_CODE)
     # The years before the Basque peak and the peak year itself are given apart, as the coding
     # breaks give them: the peak is more than twice either neighbouring year's share.
     assert (
         f"“other crash type” to {span(other.loc[: until - 1])} of their crashes a year until "
         f"{until - 1} and to {pct(other.loc[until])} in {until}, against "
         f"{span(other_rest.loc[:until])} in the rest of Spain's records and "
-        f"{span(other.loc[until + 1 :])} in their own from {until + 1}"
+        f"{span(other.loc[until + 1 :])} in their own from {until + 1}; in {until} they give the "
+        f"code for a pedestrian struck to {pct(struck.loc[until])}, against "
+        f"{span(struck.drop(until))} in their other years"
     ) in basque[2]["text"]
+    assert float(struck.loc[until]) < 0.6 * float(struck.drop(until).min())
     assert float(other.loc[until]) > 2 * max(
         float(other.loc[until - 1]), float(other.loc[until + 1])
     )

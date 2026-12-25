@@ -63,6 +63,8 @@ STEP_LEVEL = 0.05
 # one year to the next, and by at least this many crashes at the smaller year's total.
 JUMP_SHARE = 0.2
 JUMP_CRASHES = 150
+# The fields the scan reads: every coded field but the province, which is the place itself.
+SCANNED = tuple(field for field in codes.CATEGORICAL_COLUMNS if field != "COD_PROVINCIA")
 # How the scan names an empty cell and the right-of-way flags, which it counts as one field.
 EMPTY_CODE = "empty"
 RIGHT_OF_WAY = "PRIORI_*"
@@ -645,7 +647,7 @@ def trend_without_step(
 
 
 def code_jumps(frame: pd.DataFrame | None = None) -> pd.DataFrame:
-    """The jumps in the codes of every coded field (``dgt_coding.CANDIDATES``), read on every
+    """The jumps in the codes of every coded field (:data:`SCANNED`), read on every
     province and town: one row per place, field, code and year in which the share of the place's
     crashes that carry the code changes by at least :data:`JUMP_SHARE` from the year before, and by
     at least :data:`JUMP_CRASHES` crashes at the smaller of the two years' totals.
@@ -658,7 +660,7 @@ def code_jumps(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     recorded together and count as one field, :data:`RIGHT_OF_WAY`, by the flag that moves most.
     """
     if frame is None:
-        columns = ["ANYO", "COD_PROVINCIA", "COD_MUNICIPIO", *dgt_coding.CANDIDATES]
+        columns = ["ANYO", "COD_PROVINCIA", "COD_MUNICIPIO", *SCANNED]
         frame = pd.read_parquet(DGT_PROCESSED_CRASHES, columns=columns)
     when, years = pd.factorize(_whole(frame.ANYO), sort=True)
     provinces = pd.to_numeric(frame.COD_PROVINCIA, errors="coerce").astype(int)
@@ -668,7 +670,7 @@ def code_jumps(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     }
     fields = {
         field: pd.to_numeric(frame[field], errors="coerce").fillna(-1).astype(int).to_numpy()
-        for field in dgt_coding.CANDIDATES
+        for field in SCANNED
     }
     rows = []
     for level, place in levels.items():

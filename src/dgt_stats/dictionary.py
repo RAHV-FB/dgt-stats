@@ -3233,7 +3233,8 @@ TABLES: dict[str, Table] = {
         "in the years that code road types, with their crashes in those years and in the other "
         "years by recorded road type. A road is listed when at least "
         f"{descriptive.WHOLE_ROAD_SHARE:.0%} of its crashes in those years are coded as on a "
-        "motorway or a dual carriageway. One row per road.",
+        "motorway or a dual carriageway; a name the file writes in capitals and in small letters "
+        "is one road. One row per road.",
         ("sct",),
         {
             "road": "The road.",
@@ -3265,6 +3266,9 @@ TABLES: dict[str, Table] = {
             "demarcation": "The province.",
             "cat_crashes_fatal_or_serious": "Crashes in the Catalan file.",
             "cat_crashes_fatal": "Of them, fatal.",
+            "cat_crashes_fatal_repeated": "Of the fatal ones, those beyond the first of a group of "
+            "rows with the same date, minute, municipality and counts of deaths, serious injuries "
+            "and units involved: probably crashes recorded more than once.",
             "dgt_crashes_fatal_30d": "DGT: crashes with a death within 30 days.",
             "dgt_crashes_fatal_or_serious_30d": "DGT: crashes with a death, or an admission to "
             "hospital for more than 24 hours, counted at 30 days.",
@@ -4122,8 +4126,9 @@ TABLES: dict[str, Table] = {
         f"within a zone, found by a rule in DGT's crash records, {_DGT_YEARS}: in one autonomous "
         "community and zone, a road group's crashes change from one year to the next by at least "
         f"{dgt_coding.MIN_BREAK_CRASHES} and by at least "
-        f"{round(100 * dgt_coding.MIN_BREAK_SHARE)}% of its crashes the year before, and so do its "
-        "crashes against those it would have at the share of the zone's crashes it had the year "
+        f"{round(100 * dgt_coding.MIN_BREAK_SHARE)}% of its crashes the year before "
+        f"({dgt_coding.MIN_EMPTIED_CRASHES} are enough where it has none in one of the two years), "
+        "and so do its crashes against those it would have at the share of the zone's crashes it had the year "
         "before, the same way, so that a change of the zone's total alone flags no group. Crashes "
         f"with no road type are left out. {_AS_PUBLISHED} One row per flagged group and year.",
         ("dgt",),
@@ -4136,8 +4141,9 @@ TABLES: dict[str, Table] = {
             "explorer groups it.",
             "before": "The group's injury crashes in the community and zone the year before.",
             "after": "Its injury crashes that year.",
-            "partner": "The group of the same zone whose crashes moved most the other way or, where "
-            "none did, whose share of the zone's crashes did.",
+            "partner": "The group of the same zone that takes or gives at least half of the "
+            "crashes moved by the roads named; where there is none, the one whose crashes moved "
+            "most the other way or, where none did, whose share of the zone's crashes did.",
             "partner_before": "The partner's injury crashes the year before.",
             "partner_after": "Its injury crashes that year.",
             "zone_before": "All the zone's injury crashes in the community the year before.",
@@ -4279,8 +4285,9 @@ TABLES: dict[str, Table] = {
             "the measured networks, by the owner code or by the road's name "
             "(dgt_coding.on_measured_network).",
             "numbered_crashes": "Interurban crashes on a road whose name carries a number: letters, "
-            "an optional hyphen and a number, Arabic or Roman, or a road named by a number alone "
-            "(dgt_coding.NUMBERED_NAME).",
+            "sometimes a hyphen and a second group of letters, an optional hyphen and a number in "
+            "Arabic numerals (N-634, RM-D14, CV103), or letters, a hyphen and a Roman numeral "
+            "(N-II) (dgt_coding.NUMBERED_NAME).",
             "numbered_coded_off": "Of them, coded off the measured networks.",
             "numbered_deaths_outside": "Deaths within 30 days of the numbered_crashes the "
             "road-owner rule leaves off the measured networks.",
@@ -4510,7 +4517,7 @@ TABLES: dict[str, Table] = {
         {
             "check": "The check. series_road_users asks whether the yearbook series adds up, and "
             "km_table_6_release and km_table_5_release whether the kilometre releases repeat one "
-            "another. Of the others, driver_deaths, table_6_1_drivers, census_age_2023 and "
+            "another. Of the others, driver_deaths, table_6_1_drivers, census_age and "
             "census_2025 compare DGT's tables of drivers with one another, code_domain and "
             "island_code the crash records' codes with DGT's dictionary and provinces, and the "
             "rest the crash records with DGT's published totals.",
@@ -4529,7 +4536,7 @@ TABLES: dict[str, Table] = {
             "the series' columns, for km_table_6_release the latest release's value, for "
             "km_table_5_release table 5's value, which must equal the expected one rounded to "
             "table 5's decimal (a total, to within that rounding in every category).",
-            "passed": "True when the check passed. census_age_2023, table_6_1_drivers and "
+            "passed": "True when the check passed. census_age, table_6_1_drivers and "
             "table_2_3_vehicles pass within the tolerance the note gives; every other check of a "
             "published total or a code passes only when the two values are equal.",
             "note": "The tolerance or a remark: for series_road_users, the cyclists the "

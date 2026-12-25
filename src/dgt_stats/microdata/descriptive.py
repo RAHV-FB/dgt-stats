@@ -346,6 +346,8 @@ def road_type_by_road() -> pd.DataFrame:
     crashes = catalonia.read()
     years = catalonia.road_type_years(crashes)
     named = crashes[crashes.road.notna()].copy()
+    # The file writes some roads' names both ways ("C-58c" and "C-58C").
+    named["road"] = named.road.str.strip().str.upper()
     named["coded_years"] = named.year.isin(years)
     high = named.D_TIPUS_VIA.isin(catalonia.HIGH_CAPACITY_ROADS)
     share = high[named.coded_years].groupby(named.road[named.coded_years]).mean()

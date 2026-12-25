@@ -398,8 +398,9 @@ year and province by province.
   (`reports/tables/dgt_audit_presence_coding.csv`). Treat 2016 as not comparable to later years.
 - `CONDICION_METEO = 999` falls from about 10% in 2016-2018 to 0.5% or less from 2019: Madrid city's
   records (municipality `28079`) give it to 94% of their crashes a year in 2016-2018 and to none
-  after. They also give 999 to the visibility and the traffic level of 94% of their crashes in 2018
-  and of at most 0.3% in 2019 (`reports/tables/dgt_audit_code_jumps.csv`).
+  after. In the same years they give 999 to the visibility of 94-97% of their crashes a year and to
+  the traffic level of 94%, and after them to none and to at most 0.5%
+  (`reports/tables/dgt_audit_place_coding.csv`).
 - `TIPO_VIA = 14` ("Otro") rises from 2.9% of crashes in 2016 to 17.2% in 2024 and falls back to
   2.0% in 2025, while `TIPO_VIA = 9` ("Calle") falls from 59.9% to 47.5% and returns to 62.7%: the
   four Catalan provinces record no crash as a street in 2024 and code their streets as streets again
@@ -417,7 +418,7 @@ year and province by province.
   `TITULARIDAD_VIA = 5` from 2021, most of them on N- roads (see below). The Catalan records code
   the owner by the outcome in every year: over 2016-2024 they code 67% of their non-fatal interurban
   crashes on numbered roads, Barcelona's rondes inside the city aside, as on a municipality's or
-  another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal ones (4% and 3%
+  another body's road (`TITULARIDAD_VIA` 4, 5 or 999), against 19% of the fatal ones (5% and 3%
   elsewhere), and over 2016-2025 73% of all their non-fatal interurban crashes as 4 or 5, against
   27% of the fatal ones (8% of both elsewhere). The two codes take turns: 4 in 2016-2020 and 2022, 5
   in 2021 and 2023-2025 (3,660 crashes coded 4 and 151 coded 5 in 2020; 56 and 4,865 in 2021;
@@ -455,35 +456,37 @@ year and province by province.
 - Within one region's records, crashes also move from one road group (`derive.ROAD_GROUP_BY_TYPE`,
   the crash explorer's road types) to another within a zone from one year to the next.
   `dgt_coding.road_group_breaks` flags a group whose crashes, and whose share of its zone's crashes,
-  both change the same way by at least 40% of the year before and by at least 150 crashes, and names
-  the numbered roads that change group with it (`reports/tables/dgt_audit_road_breaks.csv`: 21
-  changes, in the records of five regions). On interurban roads the Basque Country's records move
-  them from "other" to conventional roads in 2017 (other 1,355 to 226, conventional 331 to 1,229)
-  and the other way in 2021 (other 194 to 589, conventional 1,163 to 882). These are moves of the
-  road type, not of the owner: the Basque records give `TIPO_VIA = 14` ("Otro") to 1,213 interurban
-  crashes in 2016 and 77 in 2017, and to 71 in 2020 and 463 in 2021, 442 of them on A-, BI-, GI- and
-  N- roads. The Basque name rule (`dgt_coding.basque_numbered_road`) reads a road's name for its
-  network, not its type, so those crashes stay outside both classes of the road-type comparison. On
-  urban roads the Basque "other" crashes go from 196 to 399 in 2021 and from 333 to 522 in 2024, and
-  the Valencian Community's from 290 to 132 in 2022. Murcia's records move urban crashes from
-  "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and Madrid's record almost
-  no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019: 601 in 2018, all of
-  them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in 2019, while streets
-  go from 12,623 to 13,309; on interurban roads they code the M-40 and the M-45 as autovías in 2024
-  and as motorways in 2023 and 2025 (crashes on motorways 596, 311 and 535 in the three years, on
-  autovías 1,044, 1,144 and 901). The four Catalan provinces' records put 232 interurban crashes in
-  "other" in 2020, against none in 2019 and 2021, and 1,226 in 2023, against none in 2022, then 538
-  in 2024 and 43 in 2025; of these, 481 in 2023 and 476 in 2024 are on the B-10 and the B-20. On
-  roads through towns they put 364 crashes in "other" in 2023, against 1 in 2022, while those on
-  conventional roads fall from 885 to 508; in 2024 their streets go from 14,634 crashes to none, and
-  in 2025 back to 15,179, while their urban crashes in "other" fall from 14,993 to 98. On roads
-  through towns they code 51-170 crashes a year as on urban streets in 2016-2022, none in 2023 and
-  2024, when they code 364 and 644 as "other", and 775 in 2025, 276 of them on Barcelona's rondes
-  inside the city, against 15 as "other" (`catalan_crossings`, `catalan_crossing_other` and
-  `catalan_crossing_street` in `reports/tables/dgt_audit_recodings.csv`); the association analysis's
-  urban-crossing rows on another road and on an urban street, 84% and 86% of whose crashes are
-  Catalan, rest mostly on those codes. Never read a road group's series across those years in those
-  regions.
+  both change the same way by at least 40% of the year before and by at least 150 crashes, or by at
+  least 50 where it has none in one of the two years, and names the numbered roads that change group
+  with it (`reports/tables/dgt_audit_road_breaks.csv`: 22 changes, in the records of six regions).
+  The Balearic Islands' records hold 55 interurban crashes on autovías in 2021 and none from 2022,
+  51 of them on the MA-20, which they code as a motorway from then on. On interurban roads the
+  Basque Country's records move them from "other" to conventional roads in 2017 (other 1,355 to 226,
+  conventional 331 to 1,229) and the other way in 2021 (other 194 to 589, conventional 1,163 to
+  882). These are moves of the road type, not of the owner: the Basque records give `TIPO_VIA = 14`
+  ("Otro") to 1,213 interurban crashes in 2016 and 77 in 2017, and to 71 in 2020 and 463 in 2021,
+  442 of them on A-, BI-, GI- and N- roads. The Basque name rule (`dgt_coding.basque_numbered_road`)
+  reads a road's name for its network, not its type, so those crashes stay outside both classes of
+  the road-type comparison. On urban roads the Basque "other" crashes go from 196 to 399 in 2021 and
+  from 333 to 522 in 2024, and the Valencian Community's from 290 to 132 in 2022. Murcia's records
+  move urban crashes from "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and
+  Madrid's record almost no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019:
+  601 in 2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in
+  2019, while streets go from 12,623 to 13,309; on interurban roads they code the M-40 and the M-45
+  as autovías in 2024 and as motorways in 2023 and 2025 (crashes on motorways 596, 311 and 535 in
+  the three years, on autovías 1,044, 1,144 and 901). The four Catalan provinces' records put 232
+  interurban crashes in "other" in 2020, against none in 2019 and 2021, and 1,226 in 2023, against
+  none in 2022, then 538 in 2024 and 43 in 2025; of these, 481 in 2023 and 476 in 2024 are on the
+  B-10 and the B-20. On roads through towns they put 364 crashes in "other" in 2023, against 1 in
+  2022, while those on conventional roads fall from 885 to 508; in 2024 their streets go from 14,634
+  crashes to none, and in 2025 back to 15,179, while their urban crashes in "other" fall from 14,993
+  to 98. On roads through towns they code 51-170 crashes a year as on urban streets in 2016-2022,
+  none in 2023 and 2024, when they code 364 and 644 as "other", and 775 in 2025, 276 of them on
+  Barcelona's rondes inside the city, against 15 as "other" (`catalan_crossings`,
+  `catalan_crossing_other` and `catalan_crossing_street` in
+  `reports/tables/dgt_audit_recodings.csv`); the association analysis's urban-crossing rows on
+  another road and on an urban street, 84% and 86% of whose crashes are Catalan, rest mostly on
+  those codes. Never read a road group's series across those years in those regions.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between
   2020 and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4%, so that their sum goes from 24.7% to
   23.2%: the dual/single carriageway split is not comparable across 2020-2021, so conventional roads
@@ -538,7 +541,9 @@ year and province by province.
     year and the run-off codes to 4-5%, against 1% and 17% in 2016 and 1-3% and 21-28% from 2021,
     while the rest of Spain's records hold both shares steady. They give "other" (20) to 12-18% of
     their crashes a year in 2016-2020, against 2% in the rest of Spain's records, then to 32% in
-    2021 and to 3-4% from 2022. They give code 9 (overturn on the carriageway) to 4-8% of their
+    2021 and to 3-4% from 2022. They give code 7 (pedestrian struck) to 167 crashes in 2021, 4% of
+    theirs, against 7-11% in every other year, and in Bilbao to 183 of 601 crashes in 2016 and to
+    none of 702 in 2017. They give code 9 (overturn on the carriageway) to 4-8% of their
     crashes a year in 2016-2022, against 0.6-0.8% in the rest of Spain's records, and to 1-2% from
     2023, while code 10 (fall) goes from 6.5-9.9% of their crashes a year in 2017-2021 to 12.7-14.6%
     from 2022, against 6.6-8.9% and 9.7-10.2% in the rest of Spain's records in the same years
@@ -823,10 +828,10 @@ year and province by province.
   the same caveat to the coding breaks on data.html and to the crash explorer where the Basque
   Country is chosen or the crashes are broken down by region, and stops nothing.
 - Other codes jump in single provinces and municipalities. A scan of every coded field
-  (`dgt_places.code_jumps`; `reports/tables/dgt_audit_code_jumps.csv`) lists 996 jumps from one year
-  to the next, 324 in provinces and 672 in municipalities: changes of at least 20 points in the
+  (`dgt_places.code_jumps`; `reports/tables/dgt_audit_code_jumps.csv`) lists 1,070 jumps from one
+  year to the next, 358 in provinces and 712 in municipalities: changes of at least 20 points in the
   share of a place's crashes given one code, and of at least 150 crashes at the smaller year's
-  total, with the right-of-way flags counted as one field. Of them, 763 are in fields the
+  total, with the right-of-way flags counted as one field. Of them, 837 are in fields the
   association analysis does not read. The scan misses changes that are spread over more years or
   move fewer crashes: Barcelona city's lighting and crash types (above) are not in it. Do not
   compare a code's share of a place's crashes across a year listed for it.
@@ -892,7 +897,7 @@ vehicle type can be further off. Neither table says why. `validate.check_driver_
 |---|---|---|
 | `dgt/census/censo_conductores_<2023..2025>.txt` | 2023-2025 | pipe-delimited: province x sex x licence class x year of issue -> drivers. Each driver is counted once, under one class, so the file sums to the number of drivers. That class is not the highest the driver holds: the 2025 file puts 7,136,847 drivers under AM, while the 2025 tables count only 899,407 drivers without a B permit. DGT's specification of the file (cited below) does not say which class it is. It calls the year "Año del primer permiso", but the file counts fewer drivers by year than the tables, which date each driver by the earliest issue (586,496 against 684,341 for 2024 in the 2025 files). 2025 is UTF-8 with a byte-order mark; its year has no 2025 category although its total counts the drivers first licensed in 2025 (746,202 in the 2025 tables), and "Anterior_2014" grows by 360,359 on 2024. No result uses the class or the year |
 | `dgt/census/censo_conductores_edad_<2023..2025>.txt` | 2023-2025 | province x sex x age band (15-17, 18-20, 21-24, then five-year bands to 70-74, "Más de 74", "Se desconoce") -> permits and licences by class, including `NUM_PERMISOS_B`. 2023 and 2024 are Latin-1, 2025 UTF-8 with a byte-order mark |
-| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables. They count drivers in their totals, by province and by age band, and permits only in the rows by class and year of issue from 2021 (`P_6_1_1_8` and its sheets for men and women). The study takes its drivers from both sources: licence holders by age from the tables of 2014-2023 (sheets by licence class x age band, for all, men and women), and from the text files from 2024. In 2023, the year both cover, they agree within 1% in every age band (`census_age_2023` in `validation.csv`). From the 2025 workbook only the province totals are read (sheet `P_6_1_1_10`). The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
+| `dgt/census/censo_tablas_<2014..2023>.xlsx`, `dgt/census/censo_tablas_2025.xlsx` | 2014-2023, 2025 | published census tables. They count drivers in their totals, by province and by age band, and permits only in the rows by class and year of issue from 2021 (`P_6_1_1_8` and its sheets for men and women). The study takes its drivers from both sources: licence holders by age from the tables of 2014-2023 (sheets by licence class x age band, for all, men and women), and from the text files from 2024. In 2023 and 2025, the years both cover, they agree within 1% in every age band for both sexes together (`census_age` in `validation.csv`; the women of 75 and over differ by 1.1%). From the 2025 workbook only the drivers by province (sheet `P_6_1_1_10`) and by age (`P_6_1_1_7` and its sheets for men and women) are read, to check the text files. The class rows give the holders of a car licence (B or a class that requires it) by sex and age in two layouts: for 2015-2020 a row for each combination of classes held, the rows adding up to `TOTAL`, read for 2018 (`io_exposure.car_licence_holders_from_tables`); from 2021 one block of rows per permit group, so that the holders are the census total less the row `Sin permiso grupo B`, read for 2021-2023 (in 2023 the same holders aged 18 and over as the text file). The 2014 tables put some combinations together as `Otras`. The 2024 workbook holds only province tables, which nothing reads, so it is not kept |
 | `dgt/km_itv_2022/media_km_antiguedad_tipo_2022.xlsx` | 2022 | circulating fleet ("parque circulante": vehicles with an ITV, insurance, ownership-change, re-registration or fine record in the previous ten years) and mean annual km by vehicle type (7) and age band (5); multiplied, total vehicle-km by type. The means are the models' estimates for every vehicle (the 2022 report's table 11, "Valor Estimado"), not the version of that table in which observed inspection readings replace most of them. Heavy trucks and tractor units are one type |
 | `dgt/km_itv_2024/km_medios_tipo_2024.xlsx` | 2022-2024 | table 6 of the 2024 release: mean annual km by category from DGT's three estimation exercises of 2022, 2023 and 2024, side by side (its 2022 row equals the 2022 release's means and its 2023 row the 2023 report's table 10; the 2024 exercise used a different method, below), and a 2024 detail sheet of vehicles and total km. It is kept for the check that the 2025 release repeats it unchanged (`validate.check_km_releases`) and for the 2024 detail sheet |
 | `dgt/km_itv_2025/km_medios_tipo_2025.xlsx` | 2022-2025 | table 6 of the 2025 release: the mean annual km of the four exercises, 2022 to 2025, with a 2025 detail sheet of vehicles and total km |
@@ -901,12 +906,13 @@ vehicle type can be further off. Neither table says why. `validate.check_driver_
 | `dgt/km_itv_2025/km_servicio_2025.xlsx` | 2025 | vehicle category x class of service (private; public: taxi, car hire with and without driver, driving school...) -> vehicles, total and mean annual km; the national car-km total, less taxis and ride-hailing cars |
 | `dgt/km_itv_2025/km_comunidades_2025.xlsx` | 2025 | table 9: mean annual km by category and the owner's autonomous community, with a 2025 detail sheet of vehicles and total km |
 
-The 2023 census is held both as text files and as published tables. The two have the same number of
-drivers, 27,914,572, but the same drivers fall in slightly different age bands: above every age
-limit the text file has as many drivers as the table or more, and the largest gap of a band is the
-13,565 more it has at 75 and over (0.76%). Neither source says why. `validate.check_census_age`
-passes a band only within 1%, and only while the two totals are equal. The 2025 text file equals the
-2025 workbook's drivers in total and in every province (`validate.check_census`).
+The 2023 and 2025 censuses are held both as text files and as published tables. In each year the two
+have the same number of drivers, 27,914,572 in 2023 and 28,472,636 in 2025, but the same drivers
+fall in slightly different age bands: above every age limit the text file has as many drivers as the
+table or more, and it has the largest number more at 75 and over, 13,565 in 2023 (0.76%) and 14,570
+in 2025 (0.75%). Neither source says why. `validate.check_census_age` passes a band only within 1%,
+and only while the year's two totals are equal. The 2025 text file also equals the 2025 workbook's
+drivers in every province (`validate.check_census`).
 
 DGT's specification of the census text files by class is cited here and not archived.
 

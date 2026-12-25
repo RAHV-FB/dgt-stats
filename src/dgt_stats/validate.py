@@ -21,13 +21,16 @@ VALIDATION_PATH = TABLES_DIR / "validation.csv"
 MISSINGNESS_PATH = TABLES_DIR / "missingness_by_year.csv"
 
 # How far apart the two figures of a check may lie, as a share of the published one, in the three
-# checks that allow a gap (:data:`TOLERANCE_CHECKS`): the drivers of an age band in the 2023 census,
-# as long as the files' totals are equal; the vehicles involved; and the drivers of table 6.1, all
-# of them and those whose vehicle type is known.
+# checks that allow a gap (:data:`TOLERANCE_CHECKS`): the drivers of an age band in the census, as
+# long as a year's two totals are equal; the vehicles involved; and the drivers of table 6.1, all of
+# them and those whose vehicle type is known.
 CENSUS_AGE_TOLERANCE = 0.01
 VEHICLE_TABLE_TOLERANCE = 0.001
 INFRACTION_TABLE_TOLERANCE = 0.015
 INFRACTION_KNOWN_TOLERANCE = 0.005
+# The years whose drivers by age DGT publishes both as tables and as text files. The 2025 tables are
+# read by age for this check alone (the staging layer holds those of 2014-2023).
+CENSUS_AGE_CHECK_YEARS = (2023, 2025)
 # Table 4.2's columns for the drivers of a vehicle whose type is not known, as the yearly workbooks
 # name them, in lower case (table 6.1's are ``io_tables.INFRACTION_VEHICLES``' "unknown").
 UNKNOWN_VEHICLE_TYPES = ("se desconoce", "sin especificar")
@@ -313,10 +316,10 @@ CONSISTENCY_CHECKS = ("series_road_users", "km_table_6_release", "km_table_5_rel
 # The reconciliation checks whose two sides are both DGT tables: the yearbook's driver tables
 # against the series or against one another, and the driver census's text files against its
 # published tables. The rest of them check the crash records.
-DRIVER_TABLE_CHECKS = ("driver_deaths", "table_6_1_drivers", "census_age_2023", "census_2025")
-# The reconciliation checks that let the two figures differ within a tolerance: the 2023 census by
-# age, the drivers of table 6.1 and the vehicles involved. In every other one they must be equal.
-TOLERANCE_CHECKS = ("census_age_2023", "table_6_1_drivers", "table_2_3_vehicles")
+DRIVER_TABLE_CHECKS = ("driver_deaths", "table_6_1_drivers", "census_age", "census_2025")
+# The reconciliation checks that let the two figures differ within a tolerance: the census by age,
+# the drivers of table 6.1 and the vehicles involved. In every other one they must be equal.
+TOLERANCE_CHECKS = ("census_age", "table_6_1_drivers", "table_2_3_vehicles")
 # The checks of the crash records' crashes, victims and deaths against DGT's published totals.
 CRASH_TOTAL_CHECKS = (
     "row_count",
@@ -433,37 +436,48 @@ def check_driver_tables(driver_victims: pd.DataFrame, road_users: pd.DataFrame) 
 
 
 def check_census_age(census_tables: pd.DataFrame, census_text: pd.DataFrame) -> list[Result]:
-    """the 2023 census text file agrees with the 2023 published age table per band.
+    """each year's census text file agrees with that year's published age table per band.
 
     The same drivers fall in slightly different age bands in the two sources: their totals are
     equal, and above every age limit the text file has as many drivers as the table or more.
     Neither source says why. So a band passes only within 1 % (``CENSUS_AGE_TOLERANCE``), and only
-    while the two totals are equal.
+    while the year's two totals are equal. A year of ``CENSUS_AGE_CHECK_YEARS`` that either source
+    lacks raises.
     """
     results: list[Result] = []
-    year = 2023
-    tables = census_tables[(census_tables.census_year == year) & (census_tables.sex == "total")]
-    text = census_text[census_text.census_year == year].groupby("band").n_drivers.sum()
-    surplus = float(text.sum()) - float(tables.n_drivers.sum())
-    rule = f"tolerance {CENSUS_AGE_TOLERANCE:.0%} a band while the totals are equal"
-    if surplus:
-        rule += f", and they differ by {surplus:+.0f}"
-    for row in tables.itertuples():
-        got = text.get(row.band)
-        expected = float(row.n_drivers)
-        tolerance = CENSUS_AGE_TOLERANCE * expected
-        results.append(
-            Result(
-                "census_age_2023",
-                year,
-                f"drivers:{row.band}",
-                expected,
-                None if got is None else float(got),
-                got is not None and surplus == 0 and abs(got - expected) <= tolerance,
-                rule if got is None else f"difference {got - expected:+.0f}; {rule}",
+    for year in CENSUS_AGE_CHECK_YEARS:
+        tables = census_tables[(census_tables.census_year == year) & (census_tables.sex == "total")]
+        text = census_text[census_text.census_year == year].groupby("band").n_drivers.sum()
+        if tables.empty or text.empty:
+            raise ValueError(f"the {year} driver census by age lacks its tables or its text file")
+        surplus = float(text.sum()) - float(tables.n_drivers.sum())
+        rule = f"tolerance {CENSUS_AGE_TOLERANCE:.0%} a band while the totals are equal"
+        if surplus:
+            rule += f", and they differ by {surplus:+.0f}"
+        for row in tables.itertuples():
+            got = text.get(row.band)
+            expected = float(row.n_drivers)
+            tolerance = CENSUS_AGE_TOLERANCE * expected
+            results.append(
+                Result(
+                    "census_age",
+                    year,
+                    f"drivers:{row.band}",
+                    expected,
+                    None if got is None else float(got),
+                    got is not None and surplus == 0 and abs(got - expected) <= tolerance,
+                    rule if got is None else f"difference {got - expected:+.0f}; {rule}",
+                )
             )
-        )
     return results
+
+
+def census_age_tables() -> pd.DataFrame:
+    """The published drivers by age of every year they are checked in: the staging layer's and, read
+    from its workbook, the latest year's."""
+    layer = io_exposure.read_exposure("censo_edad_tablas")
+    more = sorted(set(CENSUS_AGE_CHECK_YEARS) - set(layer.census_year))
+    return pd.concat([layer, *map(io_exposure.read_census_age_tables, more)], ignore_index=True)
 
 
 # --------------------------------------------------------------------------- missingness
@@ -860,7 +874,6 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     census_table = io_exposure.read_exposure("censo_provincias_2025")
     driver_victims = io_tables.read_table("tables_driver_victims")
     road_users = io_tables.read_table("series_road_users")
-    census_age_tables = io_exposure.read_exposure("censo_edad_tablas")
     census_age_text = io_exposure.read_exposure("censo_edad")
     units = io_tables.read_table("tables_units_by_type")
     victims = io_tables.read_table("tables_victims_by_mode")
@@ -881,7 +894,7 @@ def run_checks(crashes: pd.DataFrame | None = None) -> pd.DataFrame:
     results += check_census(census, census_table)
     results += check_driver_tables(driver_victims, road_users)
     results += check_series_road_users(road_users, victims)
-    results += check_census_age(census_age_tables, census_age_text)
+    results += check_census_age(census_age_tables(), census_age_text)
     results += check_vehicle_tables(crashes, units, victims)
     results += check_driver_infractions(infractions, drivers_involved)
     results += check_speed_report_scope(crashes, speed_report)

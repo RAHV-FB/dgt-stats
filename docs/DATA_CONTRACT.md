@@ -103,12 +103,12 @@ than TABLA 2.2 counts, so cyclists are counted from the microdata or TABLA 2.2.
 band, year; a year's census is the stock on 31 December, so it is the denominator of that year's
 crashes. The published class-by-age tables and the text files both count each driver once, so the
 holders by age and sex are read from the tables to 2023 and from the text files from 2024, and a
-check compares the two in 2023 (`validate.py`). Of the 2025 tables only the province totals of
-drivers are read, to check the text file; the tables' rows by class and year of issue, which from
-2021 count a driver once for each permit held, are read in no year. Denominator for driver outcomes
-of the same sex, age band and year; not for passengers or pedestrians. The text file by class and
-year of issue puts each driver under one class, which is not the highest held; DGT's specification
-does not say which it is, and neither that class nor that year enters a result
+check compares the two in 2023 and 2025 (`validate.py`). Of the 2025 tables only the drivers by
+province and by age are read, to check the text files; the tables' rows by class and year of issue,
+which from 2021 count a driver once for each permit held, are read in no year. Denominator for
+driver outcomes of the same sex, age band and year; not for passengers or pedestrians. The text file
+by class and year of issue puts each driver under one class, which is not the highest held; DGT's
+specification does not say which it is, and neither that class nor that year enters a result
 ([`data_sources.md`](data_sources.md)).
 
 **DGT kilometre estimates (`dgt/km_itv_2022/`, `dgt/km_itv_2024/`, `dgt/km_itv_2025/`).**

@@ -56,7 +56,7 @@ import statsmodels.formula.api as smf
 from scipy import stats
 
 from dgt_stats import dgt_coding, io_population, risk_trends, road_class
-from dgt_stats.microdata import barcelona, catalonia
+from dgt_stats.microdata import barcelona, catalonia, quality
 from dgt_stats.microdata.descriptive import CATALAN_LABELS
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, TABLES_DIR
 
@@ -98,8 +98,13 @@ def dgt_catalan_counts() -> pd.DataFrame:
 def catalonia_vs_dgt() -> pd.DataFrame:
     cat = catalonia.read()
     counts = (
-        cat.groupby(["year", "province_code", "demarcation"])
-        .agg(cat_crashes_fatal_or_serious=("fatal", "size"), cat_crashes_fatal=("fatal", "sum"))
+        cat.assign(repeated=quality.repeated_fatal(cat))
+        .groupby(["year", "province_code", "demarcation"])
+        .agg(
+            cat_crashes_fatal_or_serious=("fatal", "size"),
+            cat_crashes_fatal=("fatal", "sum"),
+            cat_crashes_fatal_repeated=("repeated", "sum"),
+        )
         .reset_index()
     )
     dgt = dgt_catalan_counts()

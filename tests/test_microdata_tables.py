@@ -254,6 +254,8 @@ def test_same_minute_records_are_counted_beside_the_matches_a_minute_apart() -> 
     assert out["groups of rows sharing them"] == 1
     assert out["rows in those groups beyond the first of each"] == 2
     assert out["fatal rows in those groups beyond the first of each"] == 2
+    # The rows themselves, which the comparison with DGT's records counts by province and year.
+    assert quality.repeated_fatal(frame).tolist() == [False, True, True, False, False, False]
     assert out["pairs of rows sharing them at the same minute"] == 3
     assert out["pairs of rows sharing them one minute apart"] == 3
     assert list(out.values())[0] == 3
@@ -932,10 +934,19 @@ def test_the_catalan_file_codes_motorways_only_in_2013_2015() -> None:
     assert set(roads.dataset) == {"Catalonia 2013-2015"}
     assert roads.n.sum() == crashes.year.between(2013, 2015).sum()
     # The AP-7, a motorway along its whole length, switches with the coding.
-    ap7 = descriptive.road_type_by_road().set_index("road").loc["AP-7"]
+    by_road = descriptive.road_type_by_road()
+    ap7 = by_road.set_index("road").loc["AP-7"]
     assert ap7.coded_as == "motorway"
     assert ap7.motorway_coded_years == ap7.crashes_coded_years == 108
     assert (ap7.conventional_other_years, ap7.crashes_other_years) == (413, 422)
+    # A road the file writes in capitals and in small letters is one row, with all its crashes.
+    names = crashes.road.dropna().str.strip()
+    assert len(set(names)) > len(set(names.str.upper()))
+    assert by_road.road.is_unique and by_road.road.eq(by_road.road.str.upper()).all()
+    counted = names.str.upper().value_counts()
+    listed = by_road.set_index("road")
+    whole = listed.crashes_coded_years + listed.crashes_other_years
+    assert (whole == counted.reindex(whole.index)).all()
 
 
 @needs_catalonia

@@ -99,8 +99,9 @@ CENSUS_YEARS = _years(RAW_CENSUS_DIR, r"censo_conductores_(\d{4})\.txt")
 if CENSUS_YEARS != _years(RAW_CENSUS_DIR, r"censo_conductores_edad_(\d{4})\.txt"):
     raise ValueError(f"{RAW_CENSUS_DIR}: a year of the driver census lacks one of its text files")
 # Years whose published census tables are kept, the ones the code reads: the class-by-age tables
-# of 2014-2023 (``io_exposure.CENSUS_AGE_TABLE_YEARS``) and the 2025 province totals
-# (``CENSUS_TABLES_2025_PATH``). The 2024 workbook has only province tables and is not kept.
+# of 2014-2023 (``io_exposure.CENSUS_AGE_TABLE_YEARS``) and the 2025 tables by province and by age
+# (``CENSUS_TABLES_2025_PATH``), which only check the text files. The 2024 workbook has only province
+# tables and is not kept.
 CENSUS_TABLE_YEARS = (*range(2014, 2024), 2025)
 # Years whose statistical tables are published as one workbook per chapter (grupo_N); only the
 # chapters the code reads are kept: 4 (drivers) and 6 (infractions).

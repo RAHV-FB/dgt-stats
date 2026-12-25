@@ -3854,8 +3854,14 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     # Every other region whose records move crashes between road groups is named with its moves.
     elsewhere = moves[~moves.community.eq("Catalonia")]
     listed = sorted(set(elsewhere.community))
-    assert listed == ["Basque Country", "Madrid", "Murcia", "Valencian Community"]
-    item = _coding_item(built, "The records of four other regions move crashes from one road group")
+    assert listed == [
+        "Balearic Islands",
+        "Basque Country",
+        "Madrid",
+        "Murcia",
+        "Valencian Community",
+    ]
+    item = _coding_item(built, "The records of five other regions move crashes from one road group")
     sentence = item[: item.index("in towns go from 290 in 2021 to 132 in 2022.") + 45]
     starts = [sentence.index(f"in {regions.possessive(name)}, ") for name in listed]
     assert starts == sorted(starts)
@@ -4945,7 +4951,7 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     assert set(drivers.check) == {
         "driver_deaths",
         "table_6_1_drivers",
-        "census_age_2023",
+        "census_age",
         "census_2025",
     }
     assert (
@@ -4963,15 +4969,15 @@ def test_the_checks_name_the_files_checked_against_one_another(built: Path) -> N
     apart = validation[~consistency & (validation.expected != validation.actual)]
     share = (apart.actual / apart.expected - 1).abs().groupby(apart.check).max()
     assert share.round(4).to_dict() == {
-        "census_age_2023": 0.0076,
+        "census_age": 0.0076,
         "table_2_3_vehicles": 0.0004,
         "table_6_1_drivers": 0.0108,
     }
     assert (
-        f"All but {len(apart)} of the first group are exact, and those {len(apart)} are within a "
-        "set tolerance: the 2023 driver census by age (at most 0.8% apart in a band, with equal "
-        "totals), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and 2024 "
-        "(0.04%)." in checks
+        f"All but {len(apart)} of the first group are exact; those {len(apart)} are within a "
+        "set tolerance: the driver census by age in 2023 and 2025 (at most 0.8% apart in a band, "
+        "totals equal), the drivers in table 6.1 (1.1%) and the vehicles involved in 2023 and "
+        "2024 (0.04%)." in checks
     )
     # Every code is in DGT's dictionary but the one the study admits as undocumented, which the
     # coding breaks list.
@@ -5683,7 +5689,12 @@ def test_coding_breaks_say_the_basque_moves_are_of_the_road_type(built: Path) ->
     # The Basque records' interurban moves between road groups are moves of DGT's road type
     # "other" on the measured networks: the crashes so coded there change with the group, by at
     # least half of each move.
-    item = _coding_item(built, "The records of four other regions move crashes from one road group")
+    item = _coding_item(built, "The records of five other regions move crashes from one road group")
+    # The Balearic records' move is for good: the road recoded, and what they then hold none of.
+    assert (
+        "The Balearic Islands' records code the MA-20 as motorways from 2022 and no crash on dual "
+        "carriageways from then on"
+    ) in item
     assert (
         "the Basque interurban moves are of roads coded only as “other” (code 14), which stay out "
         "of both classes of the road-type comparison"
@@ -5851,11 +5862,13 @@ def _raise(table: pd.DataFrame, rows: pd.Series, column: str, value: object) -> 
             "while those outside it do not rise",
         ),
         (
-            # Madrid city's visibility recorded in the year whose weather is not.
-            "dgt_audit_code_jumps",
-            lambda t: t[~(t.field.eq("VISIB_RESTRINGIDA_POR") & t.name.eq("Madrid"))],
+            # Madrid city's visibility recorded in a year whose weather is not.
+            "dgt_audit_place_coding",
+            lambda t: _raise(
+                t, t.place.eq("Madrid city") & t.year.eq(2017), "visibility_not_specified", 0
+            ),
             "_regional_breaks",
-            "Madrid city's visibility and traffic level are not specified",
+            "Madrid city's weather, visibility and traffic level are not specified",
         ),
         (
             # Most jumps in fields the association analysis reads.
@@ -6852,30 +6865,23 @@ def test_the_coding_breaks_name_the_records_outside_catalonia(built: Path) -> No
 
 
 def test_madrid_citys_unrecorded_conditions_are_named_with_their_years(built: Path) -> None:
-    # The weather is not specified in most of the city's crashes until 2018, and in the last of
-    # those years the visibility and the traffic level too, which the scan of every code shows.
+    # The weather, the visibility and the traffic level are not specified in most of the city's
+    # crashes of the same three years, and in almost none after.
     pct = components._fmt_pct
     item = _coding_item(built, "Some records leave the weather and other conditions unrecorded")
     places = pd.read_csv(TABLES_DIR / "dgt_audit_place_coding.csv")
     madrid = places[places.place.eq("Madrid city")].set_index("year")
-    weather = madrid.weather_not_specified / madrid.crashes
-    last = int(weather.index[weather > 0.5].max())
-    assert list(weather.index[weather > 0.5]) == [2016, 2017, 2018]
-    assert int(madrid.weather_not_specified.loc[last + 1 :].sum()) == 0
-    assert {pct(v, 0) for v in weather.loc[:last]} == {"94%"}
-    jumps = pd.read_csv(TABLES_DIR / "dgt_audit_code_jumps.csv", dtype={"code": str, "place": str})
-    blank = jumps[
-        jumps.place.eq("28079")
-        & jumps.code.eq("999")
-        & jumps.field.isin(["VISIB_RESTRINGIDA_POR", "CONDICION_NIVEL_CIRCULA"])
-    ]
-    assert set(blank.field[blank.year.eq(last + 1)]) == set(blank.field)
-    ends = blank[blank.year.eq(last + 1)]
-    assert {pct(v, 0) for v in ends.share_before} == {"94%"}
+    fields = ["weather_not_specified", "visibility_not_specified", "traffic_level_not_specified"]
+    shares = madrid[fields].div(madrid.crashes, axis=0)
+    blank = shares.gt(0.5)
+    assert blank.all(axis=1).equals(blank.any(axis=1))
+    assert list(shares.index[blank.all(axis=1)]) == [2016, 2017, 2018]
+    early, after = shares.loc[:2018], shares.loc[2019:]
+    low, high = pct(early.min(axis=None), 0), pct(early.max(axis=None), 0)
     assert (
-        f"Madrid city's give the weather “not specified” to 94% of their crashes a year in 2016–"
-        f"{last} and to none after, and the visibility and the traffic level to 94% in {last} and "
-        f"at most {pct(ends.share.max())} in {last + 1}" in item
+        "Madrid city's give the weather, the visibility and the traffic level “not specified” to "
+        f"{low}–{high} of their crashes a year in 2016–2018 and to at most "
+        f"{pct(after.max(axis=None))} after" in item
     )
 
 
@@ -7894,6 +7900,14 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
         f"no crash the fall code in {first}, against {int(fall.loc[first + 1 :].min())} to "
         f"{int(fall.loc[first + 1 :].max())} a year after" in item
     )
+    # The pedestrian code almost halves in the year of 'other crash type'.
+    struck = share(basque, dgt_coding.PEDESTRIAN_CODE)
+    assert struck.loc[other_year] < 0.6 * struck.drop(other_year).min()
+    assert (
+        f"In {other_year} they give the code for a pedestrian struck to "
+        f"{components._fmt_pct(struck.loc[other_year], 0)} of their crashes, against "
+        f"{span(struck.drop(other_year))} in their other years."
+    ) in item
     # 'Other crash type' is high in every year to 2020, not only in 2021, and falls from 2022.
     assert (
         f"They give “other crash type” to {span(other.loc[: other_year - 1])} of their crashes a "

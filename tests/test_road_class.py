@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from dgt_stats import dgt_coding, road_class
+from dgt_stats import dgt_coding, dictionary, road_class
 from dgt_stats.paths import DGT_PROCESSED_CRASHES, MICRODATA_YEARS, ROAD_TRAFFIC_PATH
 
 processed = pytest.mark.skipif(
@@ -111,10 +111,14 @@ def test_numbered_names_anywhere_carry_a_number() -> None:
         ["N-634", "BI-637", "A-2128", "LU-P-1601", "RM-E22", "EX-A1", "CV103", "N-II", "n-iia "]
     )
     unnumbered = pd.Series(
-        ["No inventariada", "S/D", "LE-SN", "CV-S/D", "CAMINO DE", "PISTA FORE", "C.S. XIV", None]
+        ["No inventariada", "S/D", "LE-SN", "CV-S/D", "CAMINO DE", "PISTA FORE", "C.S. XIV", "340"]
     )
     assert road_class.numbered_name(numbered).all()
     assert not road_class.numbered_name(unnumbered).any()
+    assert not road_class.numbered_name(pd.Series([None], dtype=object)).any()
+    # The table's own definition of the names says the same.
+    entry = dictionary.TABLES["dgt_audit_detectors"].columns["numbered_crashes"]
+    assert "number alone" not in entry and "second group of letters" in entry
 
 
 def test_other_road_types_are_dgts_codes_outside_the_two_classes() -> None:

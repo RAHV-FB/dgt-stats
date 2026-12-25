@@ -416,6 +416,21 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert "Catalonia's" not in caveats()
     explorer.select_option('[name="region"]', region["Catalonia"])
     assert "when they record none on urban streets" in caveats()
+    # The Balearic Islands' dual carriageways, emptied for good in 2022: a later year alone, whose
+    # selection counts no crash, still says why, and the year before says nothing of it.
+    explorer.select_option('[name="region"]', region["Balearic Islands"])
+    explorer.select_option('[name="road"]', road["Dual carriageways"])
+    last = str(max(data["years"]))
+    for chosen, noted in (("2024", True), ("2021", False)):
+        explorer.select_option('[name="from"]', chosen)
+        explorer.select_option('[name="to"]', chosen)
+        line = (
+            "The Balearic Islands' records move crashes between dual carriageways and motorways "
+            f"in 2022, and record none on dual carriageways in 2022–{last} ("
+        )
+        assert (line in caveats()) is noted, caveats()
+    explorer.select_option('[name="from"]', str(min(data["years"])))
+    explorer.select_option('[name="to"]', last)
     # The Basque Country's other roads, each of its years with the road types of that year's moves;
     # then Spain's, every region named.
     explorer.select_option('[name="region"]', region["Basque Country"])
@@ -753,7 +768,11 @@ def test_the_crash_explorer_says_when_no_crash_is_counted_and_which_coding_empti
     _show(explorer, data, region="Catalonia", type="Animal struck")
     assert NOTHING_COUNTED not in _explorer_result(explorer)
     # And their urban streets of the year in which they code none.
-    (none_move,) = [move for move in data["breaks"] if move["none"]]
+    (none_move,) = [
+        move
+        for move in data["breaks"]
+        if move["none"] and data["regions"][move["region"]] == "Catalonia"
+    ]
     none_year = none_move["year"]
     _show(
         explorer,
@@ -1246,7 +1265,9 @@ def test_keyboard_alone_operates_the_crash_explorer(explorer) -> None:
     assert explorer.input_value("#ce-outcome") == "user"
     explorer.keyboard.press("Tab")
     assert explorer.evaluate("document.activeElement.id") == "ce-user"
-    explorer.locator("[data-status]", has_text="deaths within 30 days").wait_for(state="attached")
+    # The keys chosen above can leave a single death, which the headline counts in the singular.
+    counted = re.compile(r"\d deaths? within 30 days")
+    explorer.locator("[data-status]", has_text=counted).wait_for(state="attached")
     assert explorer.get_attribute("[data-status]", "aria-live") == "polite"
     for control in explorer.query_selector_all(".tool select"):
         label = explorer.evaluate(
