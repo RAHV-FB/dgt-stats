@@ -1017,12 +1017,11 @@ def test_the_methods_give_the_years_of_the_vehicles_and_of_the_factors() -> None
     ):
         low, up = driver_risk.widened_interval(*car[[ratio, high, dispersion, "df"]].astype(float))
         assert 1 < low < car[f"{years}_lowest_year"] < car[f"{years}_highest_year"] < up
-        ends += [f"{low:.2f}", f"{up:.2f}"]
+        ends += [low, up]
     says(
-        "That range describes the {} years and is narrower than a 95% interval: one widened by "
-        "their scatter, by the rule of the vehicles' ratios over several years below, runs from "
+        f"That range describes the {WORDS[len(driver_risk.SEX_POOL_YEARS)]} years and is narrower "
+        "than a 95% interval: one widened by their scatter, by the rule of the vehicles' ratios over several years below, runs from "
         "{} to {}, and from {} to {} at equal age.",
-        WORDS[len(driver_risk.SEX_POOL_YEARS)],
         *ends,
     )
     # A year's occupant deaths carry the factor, and no other row of the rates does.
