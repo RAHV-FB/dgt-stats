@@ -52,7 +52,7 @@ OUTCOMES = (
     ("deaths", "Deaths within 30 days"),
     ("fatal_share", "Fatal per 100 injury crashes"),
     ("deaths_rate", "Deaths per 100 injury crashes"),
-    ("user", "Deaths of one road-user group"),
+    ("user", "Deaths of a road-user group"),
 )
 # The names the crash-type menu shows, where the full name is wider than the closed list on some
 # screens. The result, its table and its chart give every type's full name.
