@@ -456,35 +456,37 @@ year and province by province.
 - Within one region's records, crashes also move from one road group (`derive.ROAD_GROUP_BY_TYPE`,
   the crash explorer's road types) to another within a zone from one year to the next.
   `dgt_coding.road_group_breaks` flags a group whose crashes, and whose share of its zone's crashes,
-  both change the same way by at least 40% of the year before and by at least 150 crashes, and names
-  the numbered roads that change group with it (`reports/tables/dgt_audit_road_breaks.csv`: 21
-  changes, in the records of five regions). On interurban roads the Basque Country's records move
-  them from "other" to conventional roads in 2017 (other 1,355 to 226, conventional 331 to 1,229)
-  and the other way in 2021 (other 194 to 589, conventional 1,163 to 882). These are moves of the
-  road type, not of the owner: the Basque records give `TIPO_VIA = 14` ("Otro") to 1,213 interurban
-  crashes in 2016 and 77 in 2017, and to 71 in 2020 and 463 in 2021, 442 of them on A-, BI-, GI- and
-  N- roads. The Basque name rule (`dgt_coding.basque_numbered_road`) reads a road's name for its
-  network, not its type, so those crashes stay outside both classes of the road-type comparison. On
-  urban roads the Basque "other" crashes go from 196 to 399 in 2021 and from 333 to 522 in 2024, and
-  the Valencian Community's from 290 to 132 in 2022. Murcia's records move urban crashes from
-  "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and Madrid's record almost
-  no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019: 601 in 2018, all of
-  them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in 2019, while streets
-  go from 12,623 to 13,309; on interurban roads they code the M-40 and the M-45 as autovías in 2024
-  and as motorways in 2023 and 2025 (crashes on motorways 596, 311 and 535 in the three years, on
-  autovías 1,044, 1,144 and 901). The four Catalan provinces' records put 232 interurban crashes in
-  "other" in 2020, against none in 2019 and 2021, and 1,226 in 2023, against none in 2022, then 538
-  in 2024 and 43 in 2025; of these, 481 in 2023 and 476 in 2024 are on the B-10 and the B-20. On
-  roads through towns they put 364 crashes in "other" in 2023, against 1 in 2022, while those on
-  conventional roads fall from 885 to 508; in 2024 their streets go from 14,634 crashes to none, and
-  in 2025 back to 15,179, while their urban crashes in "other" fall from 14,993 to 98. On roads
-  through towns they code 51-170 crashes a year as on urban streets in 2016-2022, none in 2023 and
-  2024, when they code 364 and 644 as "other", and 775 in 2025, 276 of them on Barcelona's rondes
-  inside the city, against 15 as "other" (`catalan_crossings`, `catalan_crossing_other` and
-  `catalan_crossing_street` in `reports/tables/dgt_audit_recodings.csv`); the association analysis's
-  urban-crossing rows on another road and on an urban street, 84% and 86% of whose crashes are
-  Catalan, rest mostly on those codes. Never read a road group's series across those years in those
-  regions.
+  both change the same way by at least 40% of the year before and by at least 150 crashes, or by at
+  least 50 where it has none in one of the two years, and names the numbered roads that change group
+  with it (`reports/tables/dgt_audit_road_breaks.csv`: 22 changes, in the records of six regions).
+  The Balearic Islands' records hold 55 interurban crashes on autovías in 2021 and none from 2022,
+  51 of them on the MA-20, which they code as a motorway from then on. On interurban roads the
+  Basque Country's records move them from "other" to conventional roads in 2017 (other 1,355 to 226,
+  conventional 331 to 1,229) and the other way in 2021 (other 194 to 589, conventional 1,163 to
+  882). These are moves of the road type, not of the owner: the Basque records give `TIPO_VIA = 14`
+  ("Otro") to 1,213 interurban crashes in 2016 and 77 in 2017, and to 71 in 2020 and 463 in 2021,
+  442 of them on A-, BI-, GI- and N- roads. The Basque name rule (`dgt_coding.basque_numbered_road`)
+  reads a road's name for its network, not its type, so those crashes stay outside both classes of
+  the road-type comparison. On urban roads the Basque "other" crashes go from 196 to 399 in 2021 and
+  from 333 to 522 in 2024, and the Valencian Community's from 290 to 132 in 2022. Murcia's records
+  move urban crashes from "other" to streets in 2017 (other 428 to 34, streets 1,500 to 1,952), and
+  Madrid's record almost no crash on an urban autovía (`TIPO_VIA = 3` in the urban zone) from 2019:
+  601 in 2018, all of them in `ZONA = 4` and most of that code's crashes that year (below), and 1 in
+  2019, while streets go from 12,623 to 13,309; on interurban roads they code the M-40 and the M-45
+  as autovías in 2024 and as motorways in 2023 and 2025 (crashes on motorways 596, 311 and 535 in
+  the three years, on autovías 1,044, 1,144 and 901). The four Catalan provinces' records put 232
+  interurban crashes in "other" in 2020, against none in 2019 and 2021, and 1,226 in 2023, against
+  none in 2022, then 538 in 2024 and 43 in 2025; of these, 481 in 2023 and 476 in 2024 are on the
+  B-10 and the B-20. On roads through towns they put 364 crashes in "other" in 2023, against 1 in
+  2022, while those on conventional roads fall from 885 to 508; in 2024 their streets go from 14,634
+  crashes to none, and in 2025 back to 15,179, while their urban crashes in "other" fall from 14,993
+  to 98. On roads through towns they code 51-170 crashes a year as on urban streets in 2016-2022,
+  none in 2023 and 2024, when they code 364 and 644 as "other", and 775 in 2025, 276 of them on
+  Barcelona's rondes inside the city, against 15 as "other" (`catalan_crossings`,
+  `catalan_crossing_other` and `catalan_crossing_street` in
+  `reports/tables/dgt_audit_recodings.csv`); the association analysis's urban-crossing rows on
+  another road and on an urban street, 84% and 86% of whose crashes are Catalan, rest mostly on
+  those codes. Never read a road group's series across those years in those regions.
 - `TIPO_VIA = 5` (dual-carriageway conventional road) falls from 6.8% to 1.8% of crashes between
   2020 and 2021 while `TIPO_VIA = 6` rises from 17.9% to 21.4%, so that their sum goes from 24.7% to
   23.2%: the dual/single carriageway split is not comparable across 2020-2021, so conventional roads
@@ -539,7 +541,9 @@ year and province by province.
     year and the run-off codes to 4-5%, against 1% and 17% in 2016 and 1-3% and 21-28% from 2021,
     while the rest of Spain's records hold both shares steady. They give "other" (20) to 12-18% of
     their crashes a year in 2016-2020, against 2% in the rest of Spain's records, then to 32% in
-    2021 and to 3-4% from 2022. They give code 9 (overturn on the carriageway) to 4-8% of their
+    2021 and to 3-4% from 2022. They give code 7 (pedestrian struck) to 167 crashes in 2021, 4% of
+    theirs, against 7-11% in every other year, and in Bilbao to 183 of 601 crashes in 2016 and to
+    none of 702 in 2017. They give code 9 (overturn on the carriageway) to 4-8% of their
     crashes a year in 2016-2022, against 0.6-0.8% in the rest of Spain's records, and to 1-2% from
     2023, while code 10 (fall) goes from 6.5-9.9% of their crashes a year in 2017-2021 to 12.7-14.6%
     from 2022, against 6.6-8.9% and 9.7-10.2% in the rest of Spain's records in the same years

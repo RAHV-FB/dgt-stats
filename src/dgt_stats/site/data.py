@@ -520,6 +520,28 @@ def _there_and_back(rows: pd.DataFrame) -> list[str]:
     return clauses
 
 
+def _emptied_for_good(rows: pd.DataFrame, explored: pd.DataFrame) -> list[str]:
+    """The road types on which a region's records hold no crash from one year on, with the numbered
+    roads they code as another type instead, from a group's rows of ``dgt_audit_road_breaks`` and
+    the crash explorer's table: one clause for each."""
+    names = {key: label.lower() for key, label in crash_cells.ROAD_TYPES.items()}
+    clauses = []
+    for _, row in rows[rows.after.eq(0)].iterrows():
+        roads = [road for road, _, _ in dgt_coding.recoded_roads(row)]
+        later = explored[
+            explored.community.eq(row.community)
+            & explored.road_type.eq(crash_cells.ROAD_TYPES[row.road_group])
+            & explored.year.ge(row.year)
+        ]
+        if roads and later.empty:
+            clauses.append(
+                f"{regions.possessive(row.community)} records code "
+                f"{_join([f'the {road}' for road in roads])} as {names[row.partner]} from "
+                f"{row.year} and no crash on {names[row.road_group]} from then on"
+            )
+    return clauses
+
+
 def _pct_range_dec(values: pd.Series) -> str:
     """'0.7%', or '0.6%–0.8%' when the values round apart: shares under a few per cent."""
     low, high = _fmt_pct(values.min(), 1), _fmt_pct(values.max(), 1)
@@ -704,11 +726,11 @@ def _road_type_breaks() -> str:
         }
     )
     street_year = int(streets.index[streets.after.eq(0)][0])
-    explored = read_table(crash_cells.NAME)
-    explored = explored[
-        explored.community.eq("Catalonia")
-        & explored.road_type.eq(crash_cells.ROAD_TYPES["urban_street"])
-        & explored.year.eq(street_year)
+    every_cell = read_table(crash_cells.NAME)
+    explored = every_cell[
+        every_cell.community.eq("Catalonia")
+        & every_cell.road_type.eq(crash_cells.ROAD_TYPES["urban_street"])
+        & every_cell.year.eq(street_year)
     ]
     catalan_other = int(cat.road_type_14_other.loc[street_year])
     all_other = catalan_other + int(rest.road_type_14_other.loc[street_year])
@@ -728,7 +750,7 @@ def _road_type_breaks() -> str:
             group = str(own.road_group.iloc[0])
             verb = "" if phrases else "go "
             phrases.append(f"{_group_crashes(group, zone, named)} {verb}{_chain(own)}")
-            returned += _there_and_back(own)
+            returned += _there_and_back(own) + _emptied_for_good(own, every_cell)
             named = group
         regional.append(f"in {regions.possessive(community)}, {_series(phrases)}")
     # The Basque records' interurban moves are of the road type: in each of their years the crashes
@@ -1606,6 +1628,7 @@ def _regional_breaks() -> str:
     basque, andalusia = "Basque Country", "Andalusia"
     rear, other = f"code_{dgt_coding.REAR_END_CODE}", f"code_{dgt_coding.OTHER_TYPE_CODE}"
     overturn = f"code_{dgt_coding.OVERTURN_CODE}"
+    struck = f"code_{dgt_coding.PEDESTRIAN_CODE}"
     head_on, side = f"code_{dgt_coding.HEAD_ON_CODE}", f"code_{dgt_coding.SIDE_CODE}"
     fall = f"code_{dgt_coding.FALL_CODE}"
     early = slice(first, early_last)
@@ -1827,7 +1850,11 @@ def _regional_breaks() -> str:
         f"{_fmt_pct(float(share(basque, obstacle).loc[first]), 0)} and "
         f"{_fmt_pct(float(basque_run_off.loc[first]), 0)} in {first} and "
         f"{_pct_range(share(basque, obstacle).loc[after])} and "
-        f"{_pct_range(basque_run_off.loc[after])} from {other_year}. They give “other crash type” "
+        f"{_pct_range(basque_run_off.loc[after])} from {other_year}. In {other_year} they give the "
+        "code for a pedestrian struck to "
+        f"{_fmt_pct(float(share(basque, struck).loc[other_year]), 0)} of their crashes, against "
+        f"{_pct_range(share(basque, struck).drop(other_year))} in their other years. They give "
+        "“other crash type” "
         f"to {_pct_range(share(basque, other).loc[: other_year - 1])} of their crashes a year in "
         f"{first}–{other_year - 1}, {_fmt_pct(float(share(basque, other).loc[other_year]), 0)} in "
         f"{other_year} and {_pct_range(share(basque, other).loc[other_year + 1 :])} from "

@@ -416,6 +416,21 @@ def test_the_crash_explorer_names_the_caveats_that_apply(explorer) -> None:
     assert "Catalonia's" not in caveats()
     explorer.select_option('[name="region"]', region["Catalonia"])
     assert "when they record none on urban streets" in caveats()
+    # The Balearic Islands' dual carriageways, emptied for good in 2022: a later year alone, whose
+    # selection counts no crash, still says why, and the year before says nothing of it.
+    explorer.select_option('[name="region"]', region["Balearic Islands"])
+    explorer.select_option('[name="road"]', road["Dual carriageways"])
+    last = str(max(data["years"]))
+    for chosen, noted in (("2024", True), ("2021", False)):
+        explorer.select_option('[name="from"]', chosen)
+        explorer.select_option('[name="to"]', chosen)
+        line = (
+            "The Balearic Islands' records move crashes between motorways and dual carriageways "
+            f"in 2022, and record none on dual carriageways in 2022–{last} ("
+        )
+        assert (line in caveats()) is noted, caveats()
+    explorer.select_option('[name="from"]', str(min(data["years"])))
+    explorer.select_option('[name="to"]', last)
     # The Basque Country's other roads, each of its years with the road types of that year's moves;
     # then Spain's, every region named.
     explorer.select_option('[name="region"]', region["Basque Country"])

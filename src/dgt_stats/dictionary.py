@@ -3187,7 +3187,8 @@ TABLES: dict[str, Table] = {
         "in the years that code road types, with their crashes in those years and in the other "
         "years by recorded road type. A road is listed when at least "
         f"{descriptive.WHOLE_ROAD_SHARE:.0%} of its crashes in those years are coded as on a "
-        "motorway or a dual carriageway. One row per road.",
+        "motorway or a dual carriageway; a name the file writes in capitals and in small letters "
+        "is one road. One row per road.",
         ("sct",),
         {
             "road": "The road.",
@@ -4048,8 +4049,9 @@ TABLES: dict[str, Table] = {
         f"within a zone, found by a rule in DGT's crash records, {_DGT_YEARS}: in one autonomous "
         "community and zone, a road group's crashes change from one year to the next by at least "
         f"{dgt_coding.MIN_BREAK_CRASHES} and by at least "
-        f"{round(100 * dgt_coding.MIN_BREAK_SHARE)}% of its crashes the year before, and so do its "
-        "crashes against those it would have at the share of the zone's crashes it had the year "
+        f"{round(100 * dgt_coding.MIN_BREAK_SHARE)}% of its crashes the year before "
+        f"({dgt_coding.MIN_EMPTIED_CRASHES} are enough where it has none in one of the two years), "
+        "and so do its crashes against those it would have at the share of the zone's crashes it had the year "
         "before, the same way, so that a change of the zone's total alone flags no group. Crashes "
         f"with no road type are left out. {_AS_PUBLISHED} One row per flagged group and year.",
         ("dgt",),
@@ -4062,8 +4064,9 @@ TABLES: dict[str, Table] = {
             "explorer groups it.",
             "before": "The group's injury crashes in the community and zone the year before.",
             "after": "Its injury crashes that year.",
-            "partner": "The group of the same zone whose crashes moved most the other way or, where "
-            "none did, whose share of the zone's crashes did.",
+            "partner": "The group of the same zone that takes or gives at least half of the "
+            "crashes moved by the roads named; where there is none, the one whose crashes moved "
+            "most the other way or, where none did, whose share of the zone's crashes did.",
             "partner_before": "The partner's injury crashes the year before.",
             "partner_after": "Its injury crashes that year.",
             "zone_before": "All the zone's injury crashes in the community the year before.",

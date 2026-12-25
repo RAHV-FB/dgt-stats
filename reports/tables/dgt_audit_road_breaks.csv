@@ -1,4 +1,5 @@
 community,zone,year,road_group,before,after,partner,partner_before,partner_after,zone_before,zone_after,roads
+Balearic Islands,interurban,2022,dual_carriageway,55,0,motorway,117,167,1046,1145,MA-20 (51 to 0)
 Basque Country,interurban,2017,conventional,331,1229,other,1355,226,2208,2012,N-634 (77 to 199)
 Basque Country,interurban,2017,other,1355,226,conventional,331,1229,2208,2012,N-634 (143 to 13); A-8 (84 to 14)
 Basque Country,interurban,2021,other,194,589,conventional,1163,882,1770,1945,N-634 (9 to 80)

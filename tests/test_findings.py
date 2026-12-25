@@ -284,6 +284,13 @@ def test_the_document_does_not_depend_on_the_process() -> None:
     assert rendered == findings.render()
 
 
+def test_the_document_links_the_site_and_prints_no_placeholder() -> None:
+    # A string that names a value in braces without the f prefix prints the name.
+    text = findings.render()
+    assert f"[site]({findings.SITE_URL}/)" in " ".join(text.split())
+    assert not re.findall(r"[{}]", text)
+
+
 def test_every_link_in_the_document_resolves() -> None:
     """A link to a document beside it must find the file, and a link to the site the page and the
     section it names. The coding breaks are cited where they are listed, on the methodology page."""

@@ -303,12 +303,16 @@
     // region and year in which the region's records move crashes from one road type to another;
     // they matter only where a road type is chosen or is the breakdown, and in the selected years.
     // The moves of one region's records alone, chosen or not, say between which road types; those
-    // of several name each region with its years.
+    // of several name each region with its years. Where the records then hold no crash on a road
+    // type for some years (move.empty), the move also matters to those years, for its region or a
+    // breakdown by region, and the line says how long.
     function drawRoadBreaks(by) {
       var road = chosen("road"), region = chosen("region");
       if (!readBy("road", by)) return;
       var moves = data.breaks.filter(function (move) {
-        return selected(move.year) && (region === null || move.region === region) &&
+        var emptied = (region !== null || by === "region") && move.empty.some(selected) &&
+          (road === null || move.none.indexOf(road) >= 0);
+        return (selected(move.year) || emptied) && (region === null || move.region === region) &&
           (road === null || move.roads.indexOf(road) >= 0);
       });
       if (!moves.length) return;
@@ -333,7 +337,11 @@
       }
       var phrases = groups.map(function (group) {
         var phrase = "between " + list(group.move.roads.map(roadName)) + " in " + list(group.years);
-        if (group.move.none.length) phrase += ", when they record none on " + list(group.move.none.map(roadName));
+        if (group.move.none.length) {
+          var empty = group.move.empty, none = " record none on " + list(group.move.none.map(roadName));
+          phrase += empty.length > 1 ? ", and" + none + " in " + empty[0] + "–" + empty[empty.length - 1] :
+            ", when they" + none;
+        }
         return phrase;
       });
       line([capital(moves[0].name) + " records move crashes " + phrases.join(", and ") + " (", link, ")."]);

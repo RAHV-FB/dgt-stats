@@ -3853,7 +3853,7 @@ def test_coding_breaks_name_every_move_between_road_groups(built: Path) -> None:
     elsewhere = moves[~moves.community.eq("Catalonia")]
     listed = sorted(set(elsewhere.community))
     assert listed == ["Basque Country", "Madrid", "Murcia", "Valencian Community"]
-    item = _coding_item(built, "The records of four other regions move crashes from one road group")
+    item = _coding_item(built, "The records of five other regions move crashes from one road group")
     sentence = item[: item.index("in towns go from 290 in 2021 to 132 in 2022.") + 45]
     starts = [sentence.index(f"in {regions.possessive(name)}, ") for name in listed]
     assert starts == sorted(starts)
@@ -5675,7 +5675,12 @@ def test_coding_breaks_say_the_basque_moves_are_of_the_road_type(built: Path) ->
     # The Basque records' interurban moves between road groups are moves of DGT's road type
     # "other" on the measured networks: the crashes so coded there change with the group, by at
     # least half of each move.
-    item = _coding_item(built, "The records of four other regions move crashes from one road group")
+    item = _coding_item(built, "The records of five other regions move crashes from one road group")
+    # The Balearic records' move is for good: the road recoded, and what they then hold none of.
+    assert (
+        "The Balearic Islands' records code the MA-20 as motorways from 2022 and no crash on dual "
+        "carriageways from then on"
+    ) in item
     assert (
         "the Basque interurban moves are of roads coded only as “other” (code 14), which stay out "
         "of both classes of the road-type comparison"
@@ -7770,6 +7775,14 @@ def test_the_basque_other_overturn_and_fall_codes_are_disclosed(built: Path) -> 
         f"no crash the fall code in {first}, against {int(fall.loc[first + 1 :].min())} to "
         f"{int(fall.loc[first + 1 :].max())} a year after" in item
     )
+    # The pedestrian code almost halves in the year of 'other crash type'.
+    struck = share(basque, dgt_coding.PEDESTRIAN_CODE)
+    assert struck.loc[other_year] < 0.6 * struck.drop(other_year).min()
+    assert (
+        f"In {other_year} they give the code for a pedestrian struck to "
+        f"{components._fmt_pct(struck.loc[other_year], 0)} of their crashes, against "
+        f"{span(struck.drop(other_year))} in their other years."
+    ) in item
     # 'Other crash type' is high in every year to 2020, not only in 2021, and falls from 2022.
     assert (
         f"They give “other crash type” to {span(other.loc[: other_year - 1])} of their crashes a "

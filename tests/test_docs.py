@@ -29,6 +29,7 @@ import pytest
 
 from dgt_stats import (
     codes,
+    crash_cells,
     dgt_coding,
     dgt_places,
     dictionary,
@@ -2603,16 +2604,41 @@ def test_the_sources_give_the_moves_between_road_groups() -> None:
         """The crashes of a road group before and after, and those of the group they move with."""
         return moves.loc[of].tolist()
 
-    regions = {"Basque Country", "Catalonia", "Madrid", "Murcia", "Valencian Community"}
+    regions = {
+        "Balearic Islands",
+        "Basque Country",
+        "Catalonia",
+        "Madrid",
+        "Murcia",
+        "Valencian Community",
+    }
     assert set(moves.index.get_level_values("community")) == regions
     says(
-        "by at least {}% of the year before and by at least {} crashes",
+        "by at least {}% of the year before and by at least {} crashes, or by at least {} where it "
+        "has none in one of the two years",
         *(100 * dgt_coding.MIN_BREAK_SHARE, dgt_coding.MIN_BREAK_CRASHES),
+        dgt_coding.MIN_EMPTIED_CRASHES,
     )
     says(
         f"dgt_audit_road_breaks.csv`: {{}} changes, in the records of {WORDS[len(regions)]} regions)",
         len(moves),
     )
+    rows = _table("dgt_audit_road_breaks")
+    (balearic,) = (row for _, row in rows[rows.community == "Balearic Islands"].iterrows())
+    ((road, on_road, left),) = dgt_coding.recoded_roads(balearic)
+    assert (road, left, balearic.year) == ("MA-20", 0, 2022)
+    assert (balearic.road_group, balearic.partner) == ("dual_carriageway", "motorway")
+    says(
+        "The Balearic Islands' records hold {} interurban crashes on autovías in 2021 and none "
+        "from 2022, {} of them on the MA-20, which they code as a motorway from then on.",
+        *(balearic.before, on_road),
+    )
+    explored = _table("crash_explorer")
+    dual = explored[
+        explored.community.eq("Balearic Islands")
+        & explored.road_type.eq(crash_cells.ROAD_TYPES["dual_carriageway"])
+    ]
+    assert dual.year.max() == 2021
     for year in (2017, 2021):
         says(
             f"in {year} (other {{}} to {{}}, conventional {{}} to {{}})",
@@ -2801,6 +2827,16 @@ def test_the_sources_give_the_crash_types_of_the_basque_country() -> None:
         "rest of Spain's records, then to {}% in 2021 and to {}-{}% from 2022",
         *(*_over(other, 2016, 2020), _types(rest, 20).loc[:2020].mean(), other[2021]),
         *_over(other, 2022, 2025),
+    )
+    struck = _types(basque, 7)
+    jumps = _rows("dgt_audit_code_jumps", name="Bilbao", field="TIPO_ACCIDENTE", year=2017)
+    (bilbao,) = jumps[jumps.code.astype(str) == "7"].itertuples()
+    assert bilbao.with_code == 0
+    says(
+        "They give code 7 (pedestrian struck) to {} crashes in 2021, {}% of theirs, against {}-{}% "
+        "in every other year, and in Bilbao to {} of {} crashes in 2016 and to none of {} in 2017",
+        *(basque.code_7[2021], struck[2021], *_over(struck.drop(2021), 2016, 2025)),
+        *(bilbao.with_code_before, bilbao.crashes_before, bilbao.crashes),
     )
     overturn, fall, fall_rest = _types(basque, 9), _types(basque, 10), _types(rest, 10)
     says(

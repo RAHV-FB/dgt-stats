@@ -1,4 +1,5 @@
 import openpyxl
+import pytest
 
 from dgt_stats import io_exposure as exposure
 from dgt_stats.paths import PROJECT_ROOT, census_tables_raw_path

@@ -1465,9 +1465,11 @@ def coding_by_region() -> pd.DataFrame:
 # share of its zone's crashes both change from one year to the next, the same way, by at least this
 # share of the year before and by at least this many crashes (the share's change at the later year's
 # total). Reading the share sets aside a change in the zone's crashes as a whole, and reading the
-# count a change in the zone's other groups alone.
+# count a change in the zone's other groups alone. A group the records empty, or fill from none, is a
+# move at fewer crashes: no road type loses or gains all its crashes at the turn of a year.
 MIN_BREAK_CRASHES = 150
 MIN_BREAK_SHARE = 0.4
+MIN_EMPTIED_CRASHES = 50
 # The numbered roads named beside such a move are those whose crashes in the group change the same
 # way by at least this many, while the share of the road's own crashes that the group holds changes
 # by at least ``MIN_BREAK_SHARE``.
@@ -1482,14 +1484,16 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
     types) and year; a crash with no road type is left out. Within one community and zone, a
     group's change between two consecutive years is flagged by the rule of
     :data:`MIN_BREAK_CRASHES` and :data:`MIN_BREAK_SHARE`, read on its crashes and on its share of
-    the zone's.
+    the zone's; a group with no crash in one of the two years, by :data:`MIN_EMPTIED_CRASHES` in
+    place of the first.
 
     One row per flagged group and year: the community, the zone, the year, the group with its
     crashes the year before and that year, the group that moved most the other way (the partner)
     with its crashes, the zone's crashes, and the numbered roads recoded with it
     (:data:`MIN_ROAD_CRASHES`), each with its crashes in the group the year before and that year.
-    The partner is the group whose crashes moved most the other way or, where none did, the one
-    whose share of the zone's crashes did.
+    The partner is the group that takes or gives at least half of the crashes those roads move;
+    where there are no such roads or no such group, the one whose crashes moved most the other way
+    or, where none did, the one whose share of the zone's crashes did.
     """
     if frame is None:
         columns = ["ANYO", "COD_PROVINCIA", "ZONA_AGRUPADA", "TIPO_VIA", "CARRETERA"]
@@ -1520,7 +1524,9 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
             # and its change from them.
             at_share = part[before] * total[after] / total[before]
             moved = part[after] - at_share
-            large = (change.abs() >= MIN_BREAK_CRASHES) & (moved.abs() >= MIN_BREAK_CRASHES)
+            emptied = part[before].eq(0) | part[after].eq(0)
+            least = np.where(emptied, MIN_EMPTIED_CRASHES, MIN_BREAK_CRASHES)
+            large = (change.abs() >= least) & (moved.abs() >= least)
             sharp = (change.abs() >= MIN_BREAK_SHARE * part[before]) & (
                 moved.abs() >= MIN_BREAK_SHARE * at_share
             )
@@ -1528,6 +1534,17 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
                 by_count = -change.drop(index=group) * np.sign(change[group])
                 by_share = -moved.drop(index=group) * np.sign(change[group])
                 partner = str((by_count if by_count.max() > 0 else by_share).idxmax())
+                here = roads[roads.community.eq(community) & roads.zone.eq(zone)]
+                sign = float(np.sign(change[group]))
+                recoded = _recoded_roads(here, str(group), int(before), int(after), sign)
+                if recoded:
+                    names = [found["road"] for found in RECODED_ROAD.finditer(recoded)]
+                    of_roads = here[here.road.isin(names) & here.year.isin([before, after])]
+                    by_road = pd.crosstab(of_roads.road_group, of_roads.year)
+                    shift = (by_road[after] - by_road[before]) * sign
+                    others = -shift.drop(index=group)
+                    if len(others) and others.max() >= shift[group] / 2:
+                        partner = str(others.idxmax())
                 rows.append(
                     {
                         "community": community,
@@ -1541,13 +1558,7 @@ def road_group_breaks(frame: pd.DataFrame | None = None) -> pd.DataFrame:
                         "partner_after": int(part.at[partner, after]),
                         "zone_before": int(total[before]),
                         "zone_after": int(total[after]),
-                        "roads": _recoded_roads(
-                            roads[roads.community.eq(community) & roads.zone.eq(zone)],
-                            str(group),
-                            int(before),
-                            int(after),
-                            float(np.sign(change[group])),
-                        ),
+                        "roads": recoded,
                     }
                 )
     columns = [
@@ -1925,6 +1936,7 @@ def city_lighting_change(city: pd.DataFrame) -> tuple[int, int]:
 
 
 CHAIN_CODE = 5
+PEDESTRIAN_CODE = 7
 ANIMAL_CODE = 8
 REAR_END_CODE = 4
 OTHER_TYPE_CODE = 20
@@ -1942,7 +1954,8 @@ RUN_OFF_RIGHT_OTHER_CODE = 19
 # The last year of Madrid city's and Andalusia's own coding (``features.EARLY_REGIME_LAST_YEAR``),
 # the year Barcelona city's crash-type coding settles, and the Basque Country's year of "other".
 # Until that year the Basque records give "other crash type" to several times the rest of Spain's
-# share every year, and after it to about the same.
+# share every year, and after it to about the same. In that year they also give the code for a
+# pedestrian struck to about half the smallest share of any other year.
 EARLY_LAST_YEAR = features.EARLY_REGIME_LAST_YEAR
 BARCELONA_SETTLED = 2018
 BASQUE_OTHER_YEAR = 2021
@@ -2004,6 +2017,7 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
     basque_run_off = run_off_share(places, basque)
     rest = "rest of Spain"
     overturn, fall = f"code_{OVERTURN_CODE}", f"code_{FALL_CODE}"
+    pedestrian = f"code_{PEDESTRIAN_CODE}"
     blank_year = basque_not_specified_year(places)
     return {
         "the Catalan records never use the fall code or the chain-collision code": int(
@@ -2076,6 +2090,12 @@ def regional_break_checks(places: pd.DataFrame, falls: pd.DataFrame) -> dict[str
             float(share(basque, other).loc[BASQUE_OTHER_YEAR - 1]),
             float(share(basque, other).loc[BASQUE_OTHER_YEAR + 1]),
         ),
+        f"in {BASQUE_OTHER_YEAR} they give the code for a pedestrian struck to less than 0.6 times "
+        "the smallest share of their other years, while the rest of Spain's records hold it": float(
+            share(basque, pedestrian).loc[BASQUE_OTHER_YEAR]
+        )
+        < 0.6 * float(share(basque, pedestrian).drop(BASQUE_OTHER_YEAR).min())
+        and float(share(rest, pedestrian).max()) < 1.5 * float(share(rest, pedestrian).min()),
         f"until {BASQUE_OTHER_YEAR - 1} they give 'other crash type' to more than four times the "
         f"rest of Spain's share every year, and from {BASQUE_OTHER_YEAR + 1} to less than twice "
         "it": bool(
